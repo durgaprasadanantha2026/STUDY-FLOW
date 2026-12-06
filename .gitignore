@@ -1,0 +1,25 @@
+# --- Signing keys (NEVER commit these) ---
+android-release/
+*.jks
+*.keystore
+keystore.properties
+
+# --- Built APKs (attach via GitHub Releases, not the repo) ---
+*.apk
+
+# --- Local-only / Freebuff internals ---
+.freebuff/
+.cloud-attachments/
+
+# --- Archives / temp ---
+*.zip
+*.tar.gz
+
+# --- OS / editor junk ---
+.DS_Store
+Thumbs.db
+desktop.ini
+*.log
+
+# --- Dependencies (if you add any later) ---
+node_modules/

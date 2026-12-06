@@ -1,0 +1,1745 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no">
+  <meta name="theme-color" content="#4F46E5">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+  <meta name="description" content="StudyFlow - Manage your daily study tasks, track subjects, and stay on top of your academic goals.">
+  <title>StudyFlow - Study Task Manager</title>
+  <link rel="manifest" href="/manifest.json">
+  <script src="/install.js" defer></script>
+  <link rel="icon" type="image/png" sizes="32x32" href="icons/favicon-32.png">
+  <link rel="icon" type="image/png" sizes="192x192" href="icons/icon-192.png">
+  <link rel="icon" type="image/svg+xml" href="icons/icon-192.svg">
+  <link rel="apple-touch-icon" sizes="180x180" href="icons/apple-touch-icon.png">
+  <meta name="msapplication-TileColor" content="#4F46E5">
+  <meta name="msapplication-config" content="browserconfig.xml">
+
+  <!-- Tailwind CSS (offline, local copy) -->
+  <script src="./vendor/tailwind.min.js"></script>
+  <script>
+    tailwind.config = {
+      darkMode: 'class',
+      theme: {
+        extend: {
+          fontFamily: { sans: ['"Plus Jakarta Sans"', 'Inter', 'Segoe UI', 'system-ui', 'sans-serif'] }
+        }
+      }
+    };
+  </script>
+  <!-- Lucide icons (offline, local copy) -->
+  <script src="./vendor/lucide.min.js"></script>
+
+  <style>
+    /* ---------- Base ---------- */
+    body {
+      font-family: 'Plus Jakarta Sans', Inter, 'Segoe UI', system-ui, sans-serif;
+    }
+    * { -webkit-tap-highlight-color: transparent; }
+
+    ::-webkit-scrollbar { width: 6px; height: 6px; }
+    ::-webkit-scrollbar-track { background: transparent; }
+    ::-webkit-scrollbar-thumb { background: #CBD5E1; border-radius: 99px; }
+    ::-webkit-scrollbar-thumb:hover { background: #94A3B8; }
+    .dark ::-webkit-scrollbar-thumb { background: #475569; }
+    .dark ::-webkit-scrollbar-thumb:hover { background: #64748B; }
+
+    /* ---------- Entrance animations ---------- */
+    @keyframes viewIn {
+      from { opacity: 0; transform: translateY(16px) scale(.995); }
+      to   { opacity: 1; transform: translateY(0) scale(1); }
+    }
+    .view-panel { animation: viewIn .5s cubic-bezier(.22, 1, .36, 1) both; }
+
+    @keyframes cardIn {
+      from { opacity: 0; transform: translateY(16px) scale(.98); }
+      to   { opacity: 1; transform: translateY(0) scale(1); }
+    }
+    .task-card { animation: cardIn .45s cubic-bezier(.22, 1, .36, 1) both; }
+
+    @keyframes navIn {
+      from { opacity: 0; transform: translateX(-14px); }
+      to   { opacity: 1; transform: translateX(0); }
+    }
+    #sidebar-nav a { animation: navIn .5s cubic-bezier(.22, 1, .36, 1) both; }
+    #sidebar-nav a:nth-of-type(1) { animation-delay: .04s; }
+    #sidebar-nav a:nth-of-type(2) { animation-delay: .09s; }
+    #sidebar-nav a:nth-of-type(3) { animation-delay: .14s; }
+    #sidebar-nav a:nth-of-type(4) { animation-delay: .19s; }
+    #sidebar-nav a:nth-of-type(5) { animation-delay: .24s; }
+
+    @keyframes popValue {
+      0%   { transform: scale(.82); opacity: .5; }
+      60%  { transform: scale(1.1); }
+      100% { transform: scale(1); opacity: 1; }
+    }
+    .pop-value { animation: popValue .5s cubic-bezier(.34, 1.56, .64, 1); }
+
+    @keyframes floatBlob {
+      0%, 100% { transform: translate3d(0, 0, 0) scale(1); }
+      50%      { transform: translate3d(-16px, -22px, 0) scale(1.08); }
+    }
+    .blob { animation: floatBlob 13s ease-in-out infinite; }
+    .blob-slow { animation: floatBlob 19s ease-in-out infinite reverse; }
+
+    @keyframes gradientShift {
+      0%, 100% { background-position: 0% 50%; }
+      50%      { background-position: 100% 50%; }
+    }
+    .animated-gradient {
+      background-image: linear-gradient(120deg, #4f46e5 0%, #6366f1 30%, #7c3aed 60%, #4f46e5 100%);
+      background-size: 220% 220%;
+      animation: gradientShift 16s ease infinite;
+    }
+
+    @keyframes shimmer {
+      from { background-position: -200% 0; }
+      to   { background-position: 200% 0; }
+    }
+    .progress-shimmer {
+      background-image: linear-gradient(90deg, rgba(255,255,255,0) 0%, rgba(255,255,255,.45) 50%, rgba(255,255,255,0) 100%);
+      background-size: 200% 100%;
+      animation: shimmer 2.4s linear infinite;
+    }
+
+    @keyframes pulseDot {
+      0%, 100% { opacity: 1; transform: scale(1); }
+      50%      { opacity: .45; transform: scale(.85); }
+    }
+    .priority-dot-high { animation: pulseDot 2s ease-in-out infinite; }
+
+    @keyframes checkPop {
+      0%   { transform: scale(.7); }
+      55%  { transform: scale(1.22); }
+      100% { transform: scale(1); }
+    }
+    .check-pop { animation: checkPop .4s cubic-bezier(.34, 1.56, .64, 1); }
+
+    @keyframes themePop {
+      0%   { transform: rotate(-140deg) scale(.65); opacity: .35; }
+      65%  { transform: rotate(10deg) scale(1.12); opacity: 1; }
+      100% { transform: rotate(0deg) scale(1); opacity: 1; }
+    }
+    .icon-spin { animation: themePop .65s cubic-bezier(.34, 1.56, .64, 1); }
+
+    @keyframes toastIn {
+      from { opacity: 0; transform: translateX(110%) scale(.85); }
+      to   { opacity: 1; transform: translateX(0) scale(1); }
+    }
+    @keyframes toastOut {
+      from { opacity: 1; transform: translateX(0) scale(1); }
+      to   { opacity: 0; transform: translateX(110%) scale(.85); }
+    }
+    .toast-enter { animation: toastIn .45s cubic-bezier(.34, 1.56, .64, 1) both; }
+    .toast-exit  { animation: toastOut .3s ease both; }
+
+    /* ---------- Modal ---------- */
+    .modal-backdrop { transition: opacity .25s ease; }
+    .modal-backdrop.hidden { opacity: 0; pointer-events: none; }
+    .modal-backdrop:not(.hidden) { opacity: 1; }
+    .modal-content { transition: transform .3s cubic-bezier(.34, 1.56, .64, 1), opacity .2s ease; }
+    .modal-backdrop.hidden .modal-content { transform: scale(.9) translateY(14px); opacity: 0; }
+    .modal-backdrop:not(.hidden) .modal-content { transform: scale(1) translateY(0); opacity: 1; }
+
+    /* ---------- Notification dropdown ---------- */
+    .notif-dropdown { transition: opacity .2s ease, transform .25s cubic-bezier(.34, 1.56, .64, 1); transform-origin: top right; }
+    .notif-dropdown.hidden { opacity: 0; transform: scale(.9) translateY(-6px); pointer-events: none; }
+    .notif-dropdown:not(.hidden) { opacity: 1; transform: scale(1) translateY(0); }
+
+    /* ---------- Mobile sidebar ---------- */
+    .sidebar-overlay { transition: opacity .3s ease; }
+    .sidebar-overlay.hidden { opacity: 0; pointer-events: none; }
+    .sidebar-mobile { transition: transform .35s cubic-bezier(.34, 1.56, .64, 1); }
+    .sidebar-mobile.sidebar-closed { transform: translateX(-100%); }
+    .sidebar-mobile:not(.sidebar-closed) { transform: translateX(0); }
+
+    /* ---------- Install banner ---------- */
+    .install-banner { animation: cardIn .45s cubic-bezier(.34, 1.56, .64, 1) both; }
+
+    /* ---------- Animated light / dark switch ---------- */
+    /* Colour transitions are paused while the theme flips, so a rebuild of the
+       utility stylesheet can never leave an element stuck on its old colour. */
+    html.no-theme-transition *:not(.theme-ripple) {
+      transition: none !important;
+    }
+
+    /* Circular wipe in the colour of the theme being switched to */
+    .theme-ripple {
+      position: fixed;
+      z-index: 9999;
+      width: 220vmax;
+      height: 220vmax;
+      margin-left: -110vmax;
+      margin-top: -110vmax;
+      border-radius: 50%;
+      pointer-events: none;
+      transform: scale(0);
+      opacity: 1;
+      will-change: transform, opacity;
+      transition: transform .42s cubic-bezier(.22, 1, .36, 1), opacity .3s ease;
+    }
+    .theme-ripple.ripple-dark { background: #0F172A; }
+    .theme-ripple.ripple-light { background: #F1F5F9; }
+    .theme-ripple.ripple-open { transform: scale(1); }
+    .theme-ripple.ripple-fade { opacity: 0; }
+
+    /* ---------- Calmer motion when the OS asks for less ---------- */
+    @media (prefers-reduced-motion: reduce) {
+      .blob, .blob-slow, .progress-shimmer, .priority-dot-high, .animated-gradient {
+        animation: none !important;
+      }
+      .view-panel, .task-card, .toast-enter, .icon-spin, .check-pop {
+        animation-duration: .22s !important;
+      }
+    }
+  </style>
+
+  <!-- Apply the saved theme before first paint (no flash) -->
+  <script>
+    (function () {
+      try {
+        var saved = localStorage.getItem('studyflow_theme');
+        var dark = saved ? saved === 'dark' : window.matchMedia('(prefers-color-scheme: dark)').matches;
+        document.documentElement.classList.toggle('dark', dark);
+        document.documentElement.classList.toggle('light', !dark);
+        var meta = document.querySelector('meta[name="theme-color"]');
+        if (meta) meta.setAttribute('content', dark ? '#0F172A' : '#4F46E5');
+      } catch (e) { /* private mode */ }
+    })();
+  </script>
+</head>
+
+<body class="font-sans bg-slate-100 dark:bg-slate-900 text-slate-800 dark:text-slate-200 flex h-screen overflow-hidden selection:bg-indigo-500 selection:text-white">
+
+  <!-- Mobile sidebar overlay -->
+  <div id="sidebar-overlay" class="sidebar-overlay fixed inset-0 bg-slate-900/50 dark:bg-black/60 backdrop-blur-sm z-30 hidden md:hidden" onclick="closeSidebar()"></div>
+
+  <!-- Sidebar -->
+  <aside id="sidebar" class="w-64 bg-white dark:bg-slate-800 border-r border-slate-200/80 dark:border-slate-700/70 p-5 flex flex-col gap-5 shrink-0 fixed md:relative inset-y-0 left-0 z-40 sidebar-mobile sidebar-closed md:!transform-none overflow-y-auto">
+
+    <!-- Brand -->
+    <div class="flex items-center justify-between">
+      <div class="flex items-center gap-3">
+        <div class="w-10 h-10 rounded-2xl bg-gradient-to-br from-indigo-500 to-purple-600 flex items-center justify-center text-white shadow-lg shadow-indigo-500/30">
+          <i data-lucide="book-open" class="w-5 h-5"></i>
+        </div>
+        <span class="text-xl font-extrabold text-slate-900 dark:text-white tracking-tight">StudyFlow</span>
+      </div>
+      <button onclick="closeSidebar()" class="md:hidden p-1.5 rounded-xl text-slate-400 hover:text-slate-600 dark:hover:text-slate-200 hover:bg-slate-100 dark:hover:bg-slate-700 transition-all" aria-label="Close menu">
+        <i data-lucide="x" class="w-5 h-5"></i>
+      </button>
+    </div>
+
+    <!-- Navigation -->
+    <nav class="space-y-1.5" id="sidebar-nav">
+      <p class="text-[11px] font-bold text-slate-400 dark:text-slate-500 uppercase tracking-wider px-3 mb-2">Menu</p>
+      <a data-pop href="#" onclick="handleNavClick(event, this, 'dashboard')" data-view="dashboard" class="nav-item flex items-center gap-3 px-3.5 py-3 rounded-2xl bg-indigo-50 dark:bg-indigo-500/15 text-indigo-600 dark:text-indigo-400 font-bold text-sm transition-all">
+        <i data-lucide="layout-grid" class="w-4 h-4"></i> Dashboard
+      </a>
+      <a data-pop href="#" onclick="handleNavClick(event, this, 'tasks')" data-view="tasks" class="nav-item flex items-center gap-3 px-3.5 py-3 rounded-2xl text-slate-500 dark:text-slate-400 hover:bg-slate-50 dark:hover:bg-slate-700/60 font-semibold text-sm transition-all">
+        <i data-lucide="list-todo" class="w-4 h-4"></i> My Tasks
+      </a>
+      <a data-pop href="#" onclick="handleNavClick(event, this, 'completed')" data-view="completed" class="nav-item flex items-center gap-3 px-3.5 py-3 rounded-2xl text-slate-500 dark:text-slate-400 hover:bg-slate-50 dark:hover:bg-slate-700/60 font-semibold text-sm transition-all">
+        <i data-lucide="circle-check-big" class="w-4 h-4"></i> Completed
+      </a>
+      <a data-pop href="#" onclick="handleNavClick(event, this, 'schedule')" data-view="schedule" class="nav-item flex items-center gap-3 px-3.5 py-3 rounded-2xl text-slate-500 dark:text-slate-400 hover:bg-slate-50 dark:hover:bg-slate-700/60 font-semibold text-sm transition-all">
+        <i data-lucide="calendar" class="w-4 h-4"></i> Schedule
+      </a>
+      <a data-pop href="#" onclick="handleNavClick(event, this, 'settings')" data-view="settings" class="nav-item flex items-center gap-3 px-3.5 py-3 rounded-2xl text-slate-500 dark:text-slate-400 hover:bg-slate-50 dark:hover:bg-slate-700/60 font-semibold text-sm transition-all">
+        <i data-lucide="settings" class="w-4 h-4"></i> Settings
+      </a>
+    </nav>
+
+    <!-- Study streak -->
+    <div class="bg-gradient-to-br from-indigo-50 via-purple-50 to-indigo-100/60 dark:from-indigo-500/10 dark:via-purple-500/10 dark:to-slate-800 p-4 rounded-3xl border border-indigo-100 dark:border-indigo-500/20 text-center shadow-sm">
+      <div class="text-2xl mb-1">🔥</div>
+      <h4 class="font-bold text-sm text-slate-900 dark:text-white">Study Streak</h4>
+      <p class="text-[11px] text-slate-500 dark:text-slate-400 mt-0.5 mb-3" id="streak-text">Complete tasks daily to build your streak!</p>
+      <div class="flex justify-center gap-1" id="streak-dots"></div>
+    </div>
+  </aside>
+
+  <!-- Main -->
+  <main class="flex-1 flex flex-col h-screen overflow-hidden bg-slate-100/70 dark:bg-slate-900">
+
+    <!-- Header -->
+    <header class="h-16 sm:h-20 px-4 sm:px-8 flex items-center justify-between bg-white dark:bg-slate-800 border-b border-slate-200/80 dark:border-slate-700/70 shrink-0 z-20">
+      <div class="flex items-center gap-3">
+        <button onclick="openSidebar()" data-pop class="md:hidden p-2 rounded-xl text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-700 transition-all" aria-label="Open menu">
+          <i data-lucide="menu" class="w-5 h-5"></i>
+        </button>
+        <div class="relative w-44 sm:w-72">
+          <i data-lucide="search" class="w-4 h-4 absolute left-3.5 top-1/2 -translate-y-1/2 text-slate-400 dark:text-slate-500"></i>
+          <input type="text" id="search-input" placeholder="Search tasks..."
+            class="w-full pl-10 pr-4 py-2.5 bg-slate-100/80 dark:bg-slate-700/60 rounded-2xl text-xs font-semibold text-slate-800 dark:text-slate-200 placeholder-slate-400 dark:placeholder-slate-500 focus:outline-none focus:ring-2 focus:ring-indigo-500/30 focus:bg-white dark:focus:bg-slate-700 transition-all border border-transparent focus:border-indigo-300 dark:focus:border-indigo-500/40">
+        </div>
+      </div>
+
+      <div class="flex items-center gap-2 sm:gap-3">
+        <button id="install-btn" data-install data-install-header class="flex items-center gap-2 p-2.5 sm:px-3 rounded-2xl bg-indigo-50 dark:bg-indigo-500/15 text-indigo-600 dark:text-indigo-400 hover:bg-indigo-100 dark:hover:bg-indigo-500/25 transition-all active:scale-90" title="Download StudyFlow app" aria-label="Download StudyFlow app">
+          <i data-lucide="download" class="w-4 h-4"></i>
+          <span class="hidden sm:inline text-xs font-bold">Download</span>
+        </button>
+
+        <button data-pop onclick="toggleTheme(event)" id="theme-icon-btn" class="p-2.5 rounded-2xl bg-slate-100 dark:bg-slate-700 hover:bg-slate-200 dark:hover:bg-slate-600 text-slate-600 dark:text-slate-300 transition-all active:scale-90" title="Toggle light / dark mode" aria-label="Toggle light or dark mode">
+          <i data-lucide="moon" class="w-4 h-4 hidden dark:block"></i>
+          <i data-lucide="sun" class="w-4 h-4 dark:hidden"></i>
+        </button>
+
+        <button onclick="openModal()" data-pop class="bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-bold px-3 sm:px-4 py-2.5 rounded-2xl shadow-lg shadow-indigo-500/25 hover:shadow-indigo-500/40 transition-all flex items-center gap-2 active:scale-95">
+          <i data-lucide="plus" class="w-4 h-4"></i>
+          <span class="hidden sm:inline">Add Task</span>
+        </button>
+
+        <button onclick="shareApp()" data-pop class="p-2.5 rounded-2xl bg-slate-100 dark:bg-slate-700 hover:bg-slate-200 dark:hover:bg-slate-600 text-slate-600 dark:text-slate-300 transition-all active:scale-90" title="Share StudyFlow" aria-label="Share StudyFlow">
+          <i data-lucide="share-2" class="w-4 h-4"></i>
+        </button>
+
+        <div class="relative">
+          <button data-pop id="notif-btn" onclick="toggleNotifications(event)" class="p-2.5 rounded-2xl bg-slate-100 dark:bg-slate-700 hover:bg-slate-200 dark:hover:bg-slate-600 text-slate-600 dark:text-slate-300 transition-all active:scale-90" aria-label="Notifications">
+            <i data-lucide="bell" class="w-4 h-4"></i>
+            <span id="notif-dot" class="w-2 h-2 bg-rose-500 rounded-full absolute top-2 right-2 ring-2 ring-white dark:ring-slate-800 hidden"></span>
+          </button>
+          <div id="notif-dropdown" class="notif-dropdown hidden absolute right-0 mt-3 w-80 max-w-[calc(100vw-2rem)] bg-white dark:bg-slate-800 rounded-3xl shadow-2xl border border-slate-100 dark:border-slate-700 p-4 z-50">
+            <div class="flex justify-between items-center mb-3 pb-2 border-b border-slate-100 dark:border-slate-700">
+              <span class="text-xs font-extrabold text-slate-900 dark:text-white">Notifications</span>
+              <button onclick="clearNotifications()" class="text-[10px] font-bold text-indigo-600 dark:text-indigo-400 hover:text-indigo-700 dark:hover:text-indigo-300 transition-colors">Clear All</button>
+            </div>
+            <div id="notif-list" class="space-y-2 text-xs max-h-60 overflow-y-auto"></div>
+          </div>
+        </div>
+
+        <button data-pop onclick="handleNavClick(event, document.querySelector('[data-view=settings]'), 'settings')" class="flex items-center gap-2.5 pl-1 rounded-2xl hover:bg-slate-50 dark:hover:bg-slate-700/60 p-1 pr-2 transition-all" title="Open settings">
+          <span id="avatar-initial" class="w-9 h-9 rounded-2xl bg-gradient-to-br from-indigo-500 to-purple-600 flex items-center justify-center text-white font-extrabold text-sm shadow-md shadow-indigo-500/20">S</span>
+          <span class="hidden lg:block text-left">
+            <span id="header-user-name" class="block text-xs font-bold text-slate-900 dark:text-white leading-tight">Student</span>
+            <span class="block text-[10px] font-semibold text-slate-400 dark:text-slate-500">Keep studying!</span>
+          </span>
+        </button>
+      </div>
+    </header>
+
+    <!-- Scrollable content -->
+    <div class="flex-1 overflow-y-auto p-4 sm:p-8 space-y-6 sm:space-y-8">
+
+      <!-- ===== DASHBOARD ===== -->
+      <div id="view-dashboard" class="view-panel space-y-6 sm:space-y-8">
+        <div class="grid grid-cols-1 lg:grid-cols-3 gap-4 sm:gap-6">
+
+          <!-- Welcome -->
+          <div class="lg:col-span-2 animated-gradient rounded-3xl p-6 sm:p-7 text-white relative overflow-hidden flex flex-col justify-between shadow-xl shadow-indigo-500/25 min-h-[190px]">
+            <div class="z-10">
+              <span class="text-[11px] font-bold uppercase tracking-wider bg-white/20 px-3 py-1 rounded-full text-indigo-50" id="welcome-date">Today</span>
+              <h2 id="welcome-title" class="text-xl sm:text-2xl font-extrabold mt-3 mb-1">Ready to study? Let's go! 🎯</h2>
+              <p class="text-xs text-indigo-100/90 max-w-sm">Track your study tasks, manage assignments, and crush your academic goals one task at a time.</p>
+            </div>
+            <div class="z-10 mt-5 flex items-center gap-4 flex-wrap">
+              <button onclick="openModal()" data-pop class="bg-white text-indigo-600 text-xs font-bold px-5 py-2.5 rounded-2xl shadow-md hover:bg-indigo-50 hover:-translate-y-0.5 transition-all active:scale-95">
+                + New Study Task
+              </button>
+              <span class="text-xs text-indigo-100 font-medium"><strong class="text-white" id="pending-count">0</strong> tasks remaining</span>
+            </div>
+            <div class="blob absolute -right-12 -bottom-14 w-64 h-64 bg-white/10 rounded-full blur-xl pointer-events-none"></div>
+            <div class="blob-slow absolute right-32 -top-14 w-36 h-36 bg-purple-300/25 rounded-full blur-lg pointer-events-none"></div>
+            <div class="blob absolute left-1/2 -bottom-8 w-40 h-40 bg-indigo-300/20 rounded-full blur-xl pointer-events-none"></div>
+          </div>
+
+          <!-- Donut -->
+          <div class="bg-white dark:bg-slate-800 rounded-3xl p-6 border border-slate-200 dark:border-slate-700/80 shadow-sm flex items-center justify-between hover:shadow-md transition-all">
+            <div class="space-y-1">
+              <span class="text-xs font-bold text-slate-400 dark:text-slate-500 uppercase tracking-wider">Completion</span>
+              <h3 class="text-3xl font-extrabold text-slate-900 dark:text-white" id="progress-percent-text">0%</h3>
+              <p class="text-xs text-slate-500 dark:text-slate-400 font-medium">Overall progress</p>
+              <div class="pt-2 flex items-center gap-2 text-xs font-bold text-indigo-600 dark:text-indigo-400">
+                <span id="completed-stat">0</span>/<span id="total-stat">0</span> Done <i data-lucide="trending-up" class="w-3.5 h-3.5"></i>
+              </div>
+            </div>
+            <div class="relative w-24 h-24 flex items-center justify-center shrink-0">
+              <svg class="w-full h-full transform -rotate-90" viewBox="0 0 36 36">
+                <path class="text-slate-100 dark:text-slate-700" stroke-width="3.5" stroke="currentColor" fill="none" d="M18 2.0845 a 15.9155 15.9155 0 0 1 0 31.831 a 15.9155 15.9155 0 0 1 0 -31.831" />
+                <path id="svg-progress" class="text-indigo-600 dark:text-indigo-400 transition-all duration-700 stroke-current" stroke-linecap="round" stroke-width="3.5" stroke-dasharray="0, 100" fill="none" d="M18 2.0845 a 15.9155 15.9155 0 0 1 0 31.831 a 15.9155 15.9155 0 0 1 0 -31.831" />
+              </svg>
+              <span class="absolute text-lg">📖</span>
+            </div>
+          </div>
+        </div>
+
+        <!-- Stats -->
+        <div class="grid grid-cols-2 lg:grid-cols-4 gap-3 sm:gap-4">
+          <div class="bg-white dark:bg-slate-800 rounded-2xl p-4 border border-slate-200 dark:border-slate-700/80 shadow-sm hover:shadow-md hover:-translate-y-0.5 transition-all">
+            <div class="w-9 h-9 rounded-xl bg-blue-50 dark:bg-blue-500/15 text-blue-600 dark:text-blue-400 flex items-center justify-center mb-2"><i data-lucide="list-todo" class="w-4 h-4"></i></div>
+            <p class="text-2xl font-extrabold text-slate-900 dark:text-white" id="stat-total">0</p>
+            <p class="text-[11px] text-slate-400 dark:text-slate-500 font-semibold mt-0.5">Total Tasks</p>
+          </div>
+          <div class="bg-white dark:bg-slate-800 rounded-2xl p-4 border border-slate-200 dark:border-slate-700/80 shadow-sm hover:shadow-md hover:-translate-y-0.5 transition-all">
+            <div class="w-9 h-9 rounded-xl bg-amber-50 dark:bg-amber-500/15 text-amber-600 dark:text-amber-400 flex items-center justify-center mb-2"><i data-lucide="clock" class="w-4 h-4"></i></div>
+            <p class="text-2xl font-extrabold text-slate-900 dark:text-white" id="stat-pending">0</p>
+            <p class="text-[11px] text-slate-400 dark:text-slate-500 font-semibold mt-0.5">Pending</p>
+          </div>
+          <div class="bg-white dark:bg-slate-800 rounded-2xl p-4 border border-slate-200 dark:border-slate-700/80 shadow-sm hover:shadow-md hover:-translate-y-0.5 transition-all">
+            <div class="w-9 h-9 rounded-xl bg-emerald-50 dark:bg-emerald-500/15 text-emerald-600 dark:text-emerald-400 flex items-center justify-center mb-2"><i data-lucide="check-check" class="w-4 h-4"></i></div>
+            <p class="text-2xl font-extrabold text-slate-900 dark:text-white" id="stat-completed">0</p>
+            <p class="text-[11px] text-slate-400 dark:text-slate-500 font-semibold mt-0.5">Completed</p>
+          </div>
+          <div class="bg-white dark:bg-slate-800 rounded-2xl p-4 border border-slate-200 dark:border-slate-700/80 shadow-sm hover:shadow-md hover:-translate-y-0.5 transition-all">
+            <div class="flex items-center justify-between mb-2">
+              <div class="w-9 h-9 rounded-xl bg-rose-50 dark:bg-rose-500/15 text-rose-600 dark:text-rose-400 flex items-center justify-center"><i data-lucide="alert-triangle" class="w-4 h-4"></i></div>
+              <span class="w-2 h-2 rounded-full bg-rose-500 priority-dot-high"></span>
+            </div>
+            <p class="text-2xl font-extrabold text-slate-900 dark:text-white" id="stat-high">0</p>
+            <p class="text-[11px] text-slate-400 dark:text-slate-500 font-semibold mt-0.5">Urgent</p>
+          </div>
+        </div>
+
+        <!-- Subject progress -->
+        <div class="space-y-4">
+          <div class="flex items-center justify-between">
+            <h3 class="text-base font-extrabold text-slate-900 dark:text-white tracking-tight">📊 Subject Progress</h3>
+            <button id="category-toggle-btn" onclick="toggleAllCategories()" class="hidden items-center gap-1 text-xs font-bold text-indigo-600 dark:text-indigo-400 hover:text-indigo-700 dark:hover:text-indigo-300 transition-colors"></button>
+          </div>
+          <div id="category-cards" class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4"></div>
+        </div>
+      </div>
+
+      <!-- ===== SCHEDULE / PLANNER ===== -->
+      <div id="view-schedule" class="hidden view-panel space-y-6">
+        <div class="bg-white dark:bg-slate-800 rounded-3xl p-5 sm:p-7 border border-slate-200 dark:border-slate-700/80 shadow-sm space-y-5">
+          <div class="flex flex-wrap items-center justify-between gap-4">
+            <div class="flex items-center gap-3">
+              <div class="w-11 h-11 rounded-2xl bg-indigo-50 dark:bg-indigo-500/15 text-indigo-600 dark:text-indigo-400 flex items-center justify-center shrink-0">
+                <i data-lucide="calendar" class="w-5 h-5"></i>
+              </div>
+              <div>
+                <h3 class="text-lg font-extrabold text-slate-900 dark:text-white" id="planner-title">Study Planner</h3>
+                <p class="text-xs text-slate-500 dark:text-slate-400">Click any day to view or add study tasks</p>
+              </div>
+            </div>
+
+            <div class="flex items-center gap-2 flex-wrap">
+              <div class="flex bg-slate-100 dark:bg-slate-700/70 p-1 rounded-xl gap-1">
+                <button onclick="setPlannerMode('week')" id="btn-mode-week" class="px-3 py-1.5 text-xs font-bold rounded-lg transition-all">Week</button>
+                <button onclick="setPlannerMode('month')" id="btn-mode-month" class="px-3 py-1.5 text-xs font-bold rounded-lg transition-all">Month</button>
+              </div>
+              <div class="flex items-center gap-1">
+                <button onclick="shiftPlanner(-1)" class="p-2 rounded-xl bg-slate-100 dark:bg-slate-700 text-slate-600 dark:text-slate-300 hover:bg-slate-200 dark:hover:bg-slate-600 active:scale-90 transition-all" title="Previous" aria-label="Previous">
+                  <i data-lucide="chevron-left" class="w-4 h-4"></i>
+                </button>
+                <button onclick="goPlannerToday()" class="px-3 py-1.5 rounded-xl bg-indigo-50 dark:bg-indigo-500/15 text-indigo-600 dark:text-indigo-400 text-xs font-bold hover:bg-indigo-100 dark:hover:bg-indigo-500/25 active:scale-95 transition-all">Today</button>
+                <button onclick="shiftPlanner(1)" class="p-2 rounded-xl bg-slate-100 dark:bg-slate-700 text-slate-600 dark:text-slate-300 hover:bg-slate-200 dark:hover:bg-slate-600 active:scale-90 transition-all" title="Next" aria-label="Next">
+                  <i data-lucide="chevron-right" class="w-4 h-4"></i>
+                </button>
+              </div>
+            </div>
+          </div>
+
+          <div id="planner-grid"></div>
+        </div>
+
+        <div class="bg-white dark:bg-slate-800 rounded-3xl p-5 sm:p-7 border border-slate-200 dark:border-slate-700/80 shadow-sm space-y-4">
+          <div class="flex items-center justify-between flex-wrap gap-3">
+            <div>
+              <h4 class="text-base font-extrabold text-slate-900 dark:text-white" id="selected-day-title">Selected Day</h4>
+              <p class="text-xs text-slate-400 dark:text-slate-500" id="selected-day-subtitle">Tasks scheduled for this day</p>
+            </div>
+            <button onclick="openModal(null, plannerSelectedDate)" class="bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-bold px-4 py-2 rounded-xl shadow-md shadow-indigo-500/20 flex items-center gap-1.5 active:scale-95 transition-all">
+              <i data-lucide="plus" class="w-3.5 h-3.5"></i> Add Task on This Day
+            </button>
+          </div>
+          <div id="schedule-tasks" class="space-y-3"></div>
+        </div>
+      </div>
+
+      <!-- ===== SETTINGS ===== -->
+      <div id="view-settings" class="hidden view-panel">
+        <div class="bg-white dark:bg-slate-800 rounded-3xl p-6 sm:p-8 border border-slate-200 dark:border-slate-700/80 shadow-sm max-w-2xl">
+          <h3 class="text-lg font-extrabold text-slate-900 dark:text-white mb-6 flex items-center gap-2"><i data-lucide="settings" class="w-5 h-5 text-indigo-500"></i> Settings</h3>
+          <div class="space-y-5">
+
+            <div class="flex items-center justify-between gap-4 py-3 border-b border-slate-100 dark:border-slate-700">
+              <div>
+                <p class="text-sm font-bold text-slate-900 dark:text-white">Your Name</p>
+                <p class="text-xs text-slate-400 dark:text-slate-500 mt-0.5">Used in your greeting and on shared updates</p>
+              </div>
+              <input id="settings-name" type="text" maxlength="24" placeholder="Your name" onchange="updateNameFromSettings(this.value)"
+                class="w-28 sm:w-36 px-3 py-2 bg-slate-100/80 dark:bg-slate-700/60 rounded-xl text-xs font-semibold text-slate-800 dark:text-slate-200 placeholder-slate-400 dark:placeholder-slate-500 focus:outline-none focus:ring-2 focus:ring-indigo-500/30 border border-transparent focus:border-indigo-300 dark:focus:border-indigo-500/40 transition-all">
+            </div>
+
+            <div class="flex items-center justify-between gap-4 py-3 border-b border-slate-100 dark:border-slate-700">
+              <div>
+                <p class="text-sm font-bold text-slate-900 dark:text-white">Download App</p>
+                <p data-install-status class="text-xs text-slate-400 dark:text-slate-500 mt-0.5">Install StudyFlow for a desktop or home-screen icon and offline use</p>
+              </div>
+              <button data-install class="text-xs font-bold text-indigo-600 dark:text-indigo-400 bg-indigo-50 dark:bg-indigo-500/15 hover:bg-indigo-100 dark:hover:bg-indigo-500/25 px-4 py-2 rounded-xl active:scale-95 transition-all flex items-center gap-2 shrink-0">
+                <i data-lucide="download" class="w-3.5 h-3.5"></i> Download
+              </button>
+            </div>
+
+            <div class="flex items-center justify-between gap-4 py-3 border-b border-slate-100 dark:border-slate-700">
+              <div>
+                <p class="text-sm font-bold text-slate-900 dark:text-white">Share StudyFlow</p>
+                <p class="text-xs text-slate-400 dark:text-slate-500 mt-0.5">Send the app or your progress to a friend</p>
+              </div>
+              <button onclick="shareApp()" data-pop class="text-xs font-bold text-indigo-600 dark:text-indigo-400 bg-indigo-50 dark:bg-indigo-500/15 hover:bg-indigo-100 dark:hover:bg-indigo-500/25 px-4 py-2 rounded-xl active:scale-95 transition-all flex items-center gap-2 shrink-0">
+                <i data-lucide="share-2" class="w-3.5 h-3.5"></i> Share
+              </button>
+            </div>
+
+            <div class="flex items-center justify-between gap-4 py-3 border-b border-slate-100 dark:border-slate-700">
+              <div>
+                <p class="text-sm font-bold text-slate-900 dark:text-white">Theme</p>
+                <p class="text-xs text-slate-400 dark:text-slate-500 mt-0.5">Switch between light and dark mode</p>
+              </div>
+              <div class="flex bg-slate-100 dark:bg-slate-700/70 p-1 rounded-xl gap-1 shrink-0">
+                <button onclick="setTheme('light', event)" data-theme-btn="light" class="flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-bold transition-all">
+                  <i data-lucide="sun" class="w-3.5 h-3.5"></i> Light
+                </button>
+                <button onclick="setTheme('dark', event)" data-theme-btn="dark" class="flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-bold transition-all">
+                  <i data-lucide="moon" class="w-3.5 h-3.5"></i> Dark
+                </button>
+              </div>
+            </div>
+
+            <div class="flex items-center justify-between gap-4 py-3 border-b border-slate-100 dark:border-slate-700">
+              <div>
+                <p class="text-sm font-bold text-slate-900 dark:text-white">Desktop Notifications</p>
+                <p class="text-xs text-slate-400 dark:text-slate-500 mt-0.5">Get reminded when study tasks are due</p>
+              </div>
+              <button id="setting-desktopNotif" onclick="toggleSettingSwitch('desktopNotif', this)" class="setting-switch w-11 h-6 rounded-full relative transition-colors shrink-0" aria-label="Toggle desktop notifications">
+                <span class="block w-5 h-5 bg-white rounded-full absolute top-0.5 shadow-sm transition-all"></span>
+              </button>
+            </div>
+
+            <div class="flex items-center justify-between gap-4 py-3 border-b border-slate-100 dark:border-slate-700">
+              <div>
+                <p class="text-sm font-bold text-slate-900 dark:text-white">Sound Alerts</p>
+                <p class="text-xs text-slate-400 dark:text-slate-500 mt-0.5">Play a chime when study time is up</p>
+              </div>
+              <button id="setting-soundAlert" onclick="toggleSettingSwitch('soundAlert', this)" class="setting-switch w-11 h-6 rounded-full relative transition-colors shrink-0" aria-label="Toggle sound alerts">
+                <span class="block w-5 h-5 bg-white rounded-full absolute top-0.5 shadow-sm transition-all"></span>
+              </button>
+            </div>
+
+            <div class="flex items-center justify-between gap-4 py-3 border-b border-slate-100 dark:border-slate-700">
+              <div>
+                <p class="text-sm font-bold text-slate-900 dark:text-white">Offline Mode</p>
+                <p class="text-xs text-slate-400 dark:text-slate-500 mt-0.5">App files are stored on this device, so it works without internet</p>
+              </div>
+              <span id="offline-status" class="text-[10px] font-extrabold px-2.5 py-1 rounded-full bg-slate-100 dark:bg-slate-700 text-slate-500 dark:text-slate-400">Checking…</span>
+            </div>
+
+            <div class="pt-3 flex flex-wrap gap-3">
+              <button onclick="clearAllTasks()" class="text-xs font-bold text-rose-600 dark:text-rose-400 bg-rose-50 dark:bg-rose-500/10 hover:bg-rose-100 dark:hover:bg-rose-500/20 px-4 py-2.5 rounded-xl active:scale-95 transition-all flex items-center gap-2">
+                <i data-lucide="trash-2" class="w-3.5 h-3.5"></i> Clear All Tasks
+              </button>
+              <button onclick="resetApp()" class="text-xs font-bold text-slate-500 dark:text-slate-400 bg-slate-100 dark:bg-slate-700 hover:bg-slate-200 dark:hover:bg-slate-600 px-4 py-2.5 rounded-xl active:scale-95 transition-all flex items-center gap-2">
+                <i data-lucide="rotate-ccw" class="w-3.5 h-3.5"></i> Reset to Defaults
+              </button>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- ===== TASK LIST ===== -->
+      <div id="task-section" class="space-y-4">
+        <div class="flex items-center justify-between flex-wrap gap-3">
+          <h3 class="text-base font-extrabold text-slate-900 dark:text-white tracking-tight" id="task-section-title">Today's Study Tasks</h3>
+          <div class="flex bg-slate-200/60 dark:bg-slate-700/60 p-1 rounded-2xl gap-1">
+            <button onclick="filterTasks('all')" data-filter="all" class="task-tab px-3.5 py-1.5 text-xs font-bold rounded-xl transition-all">All</button>
+            <button onclick="filterTasks('pending')" data-filter="pending" class="task-tab px-3.5 py-1.5 text-xs font-bold rounded-xl transition-all">Pending</button>
+            <button onclick="filterTasks('completed')" data-filter="completed" class="task-tab px-3.5 py-1.5 text-xs font-bold rounded-xl transition-all">Done</button>
+          </div>
+        </div>
+        <div id="task-list-container" class="space-y-3"></div>
+      </div>
+
+    </div>
+  </main>
+
+  <!-- Mobile FAB -->
+  <button onclick="openModal()" data-pop class="fixed bottom-6 right-6 w-14 h-14 bg-indigo-600 text-white rounded-full shadow-2xl shadow-indigo-500/40 flex items-center justify-center md:hidden z-20 active:scale-90 hover:bg-indigo-700 hover:scale-105 transition-all" aria-label="Add task">
+    <i data-lucide="plus" class="w-6 h-6"></i>
+  </button>
+
+  <!-- Toasts -->
+  <div id="toast-container" class="fixed top-6 right-6 z-[60] space-y-3 pointer-events-none"></div>
+
+  <!-- Install banner -->
+  <div id="install-banner" class="hidden install-banner fixed bottom-6 left-6 right-6 md:left-auto md:right-6 md:w-80 bg-white dark:bg-slate-800 rounded-2xl shadow-2xl border border-slate-200 dark:border-slate-700 p-4 z-50 flex items-center gap-3">
+    <div class="w-10 h-10 rounded-xl bg-indigo-600 text-white flex items-center justify-center shrink-0"><i data-lucide="download" class="w-5 h-5"></i></div>
+    <div class="flex-1">
+      <p class="text-sm font-bold text-slate-900 dark:text-white">Install StudyFlow</p>
+      <p class="text-[10px] text-slate-400 dark:text-slate-500">Add to home screen for quick access</p>
+    </div>
+    <button data-install class="text-xs font-bold text-indigo-600 dark:text-indigo-400 bg-indigo-50 dark:bg-indigo-500/15 px-3 py-1.5 rounded-lg hover:bg-indigo-100 active:scale-95 transition-all">Install</button>
+    <button onclick="dismissInstall()" class="text-slate-400 hover:text-slate-600 dark:hover:text-slate-200 p-1" aria-label="Dismiss"><i data-lucide="x" class="w-4 h-4"></i></button>
+  </div>
+
+  <!-- First-run onboarding: ask for the name like a landing page does -->
+  <div id="onboarding" class="modal-backdrop fixed inset-0 bg-slate-900/50 dark:bg-black/70 backdrop-blur-sm z-[70] flex items-center justify-center hidden p-4">
+    <div class="modal-content relative bg-white dark:bg-slate-800 rounded-3xl p-7 sm:p-8 w-full max-w-sm shadow-2xl border border-slate-100 dark:border-slate-700 text-center overflow-hidden">
+      <div class="absolute -right-10 -top-10 w-32 h-32 bg-indigo-500/10 rounded-full blur-2xl pointer-events-none"></div>
+      <div class="absolute -left-10 -bottom-12 w-32 h-32 bg-emerald-500/10 rounded-full blur-2xl pointer-events-none"></div>
+
+      <div class="relative">
+        <div class="w-14 h-14 rounded-2xl bg-gradient-to-br from-indigo-500 to-purple-600 text-white flex items-center justify-center mx-auto mb-4 shadow-lg shadow-indigo-500/30">
+          <i data-lucide="book-open" class="w-7 h-7"></i>
+        </div>
+        <p class="text-[11px] font-extrabold uppercase tracking-wider text-indigo-600 dark:text-indigo-400">Welcome to StudyFlow</p>
+        <h2 class="text-xl font-extrabold text-slate-900 dark:text-white mt-1">What should we call you?</h2>
+        <p class="text-xs text-slate-500 dark:text-slate-400 mt-1.5">Your name personalises the dashboard and appears on things you share.</p>
+
+        <form id="onboarding-form" class="mt-5 space-y-3">
+          <label for="onboarding-name" class="sr-only">Your name</label>
+          <input id="onboarding-name" type="text" required maxlength="24" autocomplete="given-name" placeholder="e.g. Durga"
+            class="w-full px-4 py-3 bg-slate-100/80 dark:bg-slate-700/60 rounded-2xl text-sm font-semibold text-center text-slate-800 dark:text-slate-200 placeholder-slate-400 dark:placeholder-slate-500 focus:outline-none focus:ring-2 focus:ring-indigo-500/30 border border-transparent focus:border-indigo-300 dark:focus:border-indigo-500/40 transition-all">
+          <button type="submit" class="w-full py-3 text-sm font-bold text-white bg-indigo-600 hover:bg-indigo-700 rounded-2xl shadow-lg shadow-indigo-500/25 active:scale-95 transition-all">
+            Start organising
+          </button>
+        </form>
+
+        <p class="text-[10px] text-slate-400 dark:text-slate-500 mt-3">You can change it any time in Settings.</p>
+      </div>
+    </div>
+  </div>
+
+  <!-- Create / Edit task modal -->
+  <div id="task-modal" class="modal-backdrop fixed inset-0 bg-slate-900/40 dark:bg-black/60 backdrop-blur-sm z-50 flex items-center justify-center hidden p-4">
+    <div class="modal-content bg-white dark:bg-slate-800 rounded-3xl p-6 sm:p-7 w-full max-w-md shadow-2xl border border-slate-100 dark:border-slate-700 max-h-[92vh] overflow-y-auto">
+      <div class="flex justify-between items-center mb-5">
+        <h3 class="text-lg font-extrabold text-slate-900 dark:text-white" id="modal-title">New Study Task</h3>
+        <button onclick="closeModal()" class="text-slate-400 hover:text-slate-600 dark:hover:text-slate-200 hover:bg-slate-100 dark:hover:bg-slate-700 p-1.5 rounded-xl transition-all" aria-label="Close">
+          <i data-lucide="x" class="w-5 h-5"></i>
+        </button>
+      </div>
+
+      <form id="task-form" class="space-y-4">
+        <input type="hidden" id="task-edit-id" value="">
+        <div>
+          <label for="task-title" class="block text-xs font-bold text-slate-400 dark:text-slate-500 uppercase tracking-wider mb-1.5">Task Name</label>
+          <input type="text" id="task-title" required maxlength="120" placeholder="e.g. Complete Chapter 5 notes"
+            class="w-full px-4 py-3 bg-slate-100/80 dark:bg-slate-700/60 rounded-2xl text-xs font-semibold text-slate-800 dark:text-slate-200 placeholder-slate-400 dark:placeholder-slate-500 focus:outline-none focus:ring-2 focus:ring-indigo-500/30 focus:bg-white dark:focus:bg-slate-700 transition-all border border-transparent focus:border-indigo-300 dark:focus:border-indigo-500/40">
+        </div>
+
+        <div class="grid grid-cols-2 gap-3">
+          <div>
+            <label for="task-category" class="block text-xs font-bold text-slate-400 dark:text-slate-500 uppercase tracking-wider mb-1.5">Subject</label>
+            <select id="task-category" class="w-full px-4 py-3 bg-slate-100/80 dark:bg-slate-700/60 rounded-2xl text-xs font-semibold text-slate-800 dark:text-slate-200 focus:outline-none focus:ring-2 focus:ring-indigo-500/30 border border-transparent focus:border-indigo-300 dark:focus:border-indigo-500/40 cursor-pointer">
+              <option value="Mathematics">📐 Mathematics</option>
+              <option value="Science">🔬 Science</option>
+              <option value="English">📖 English</option>
+              <option value="Computer Science">💻 Computer Science</option>
+              <option value="History">🏛️ History</option>
+              <option value="Physics">⚡ Physics</option>
+              <option value="Chemistry">🧪 Chemistry</option>
+              <option value="General" selected>📋 General</option>
+            </select>
+          </div>
+          <div>
+            <label for="task-priority" class="block text-xs font-bold text-slate-400 dark:text-slate-500 uppercase tracking-wider mb-1.5">Priority</label>
+            <select id="task-priority" class="w-full px-4 py-3 bg-slate-100/80 dark:bg-slate-700/60 rounded-2xl text-xs font-semibold text-slate-800 dark:text-slate-200 focus:outline-none focus:ring-2 focus:ring-indigo-500/30 border border-transparent focus:border-indigo-300 dark:focus:border-indigo-500/40 cursor-pointer">
+              <option value="High">🔴 High</option>
+              <option value="Medium" selected>🟡 Medium</option>
+              <option value="Low">🟢 Low</option>
+            </select>
+          </div>
+        </div>
+
+        <div class="grid grid-cols-2 gap-3">
+          <div>
+            <label for="task-date" class="block text-xs font-bold text-slate-400 dark:text-slate-500 uppercase tracking-wider mb-1.5">Due Date</label>
+            <input type="date" id="task-date"
+              class="w-full px-4 py-3 bg-slate-100/80 dark:bg-slate-700/60 rounded-2xl text-xs font-semibold text-slate-800 dark:text-slate-200 focus:outline-none focus:ring-2 focus:ring-indigo-500/30 border border-transparent focus:border-indigo-300 dark:focus:border-indigo-500/40 cursor-pointer">
+          </div>
+          <div>
+            <label for="task-time" class="block text-xs font-bold text-slate-400 dark:text-slate-500 uppercase tracking-wider mb-1.5">Due Time</label>
+            <input type="time" id="task-time" required
+              class="w-full px-4 py-3 bg-slate-100/80 dark:bg-slate-700/60 rounded-2xl text-xs font-semibold text-slate-800 dark:text-slate-200 focus:outline-none focus:ring-2 focus:ring-indigo-500/30 border border-transparent focus:border-indigo-300 dark:focus:border-indigo-500/40 cursor-pointer">
+          </div>
+        </div>
+
+        <div class="pt-3 flex gap-3">
+          <button type="button" onclick="closeModal()" class="flex-1 py-3 text-xs font-bold text-slate-500 dark:text-slate-400 hover:bg-slate-100 dark:hover:bg-slate-700 rounded-2xl transition-all border border-slate-200 dark:border-slate-600">Cancel</button>
+          <button type="submit" id="modal-submit-btn" class="flex-1 py-3 text-xs font-bold text-white bg-indigo-600 hover:bg-indigo-700 rounded-2xl shadow-lg shadow-indigo-500/25 active:scale-95 transition-all">Save Task</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- Delete confirmation -->
+  <div id="delete-modal" class="modal-backdrop fixed inset-0 bg-slate-900/40 dark:bg-black/60 backdrop-blur-sm z-[55] flex items-center justify-center hidden p-4">
+    <div class="modal-content bg-white dark:bg-slate-800 rounded-3xl p-7 w-full max-w-sm shadow-2xl border border-slate-100 dark:border-slate-700 text-center">
+      <div class="w-14 h-14 rounded-2xl bg-rose-50 dark:bg-rose-500/15 text-rose-500 dark:text-rose-400 flex items-center justify-center mx-auto mb-4">
+        <i data-lucide="trash-2" class="w-7 h-7"></i>
+      </div>
+      <h3 class="text-lg font-extrabold text-slate-900 dark:text-white mb-1" id="delete-title">Delete Task?</h3>
+      <p class="text-xs text-slate-500 dark:text-slate-400 mb-6" id="delete-text">This action cannot be undone.</p>
+      <div class="flex gap-3">
+        <button onclick="cancelDelete()" class="flex-1 py-3 text-xs font-bold text-slate-500 dark:text-slate-400 hover:bg-slate-100 dark:hover:bg-slate-700 rounded-2xl transition-all border border-slate-200 dark:border-slate-600">Cancel</button>
+        <button onclick="confirmDelete()" class="flex-1 py-3 text-xs font-bold text-white bg-rose-500 hover:bg-rose-600 rounded-2xl shadow-lg shadow-rose-500/25 active:scale-95 transition-all">Delete</button>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    /* ============================================================
+       StudyFlow - app logic
+       ============================================================ */
+
+    const TASK_KEY = 'studyflow_tasks';
+    const NOTIF_KEY = 'studyflow_notifs';
+    const SETTINGS_KEY = 'studyflow_settings';
+    const THEME_KEY = 'studyflow_theme';
+
+    const WEEKDAYS = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'];
+
+    const SUBJECT_EMOJI = {
+      'Mathematics': '📐', 'Science': '🔬', 'English': '📖', 'Computer Science': '💻',
+      'History': '🏛️', 'Physics': '⚡', 'Chemistry': '🧪', 'General': '📋'
+    };
+
+    const SUBJECT_META = {
+      'Mathematics':      { emoji: '📐', chip: 'bg-blue-50 dark:bg-blue-500/15 text-blue-600 dark:text-blue-400 border-blue-100 dark:border-blue-500/20',          bar: 'bg-blue-500' },
+      'Science':          { emoji: '🔬', chip: 'bg-emerald-50 dark:bg-emerald-500/15 text-emerald-600 dark:text-emerald-400 border-emerald-100 dark:border-emerald-500/20', bar: 'bg-emerald-500' },
+      'English':          { emoji: '📖', chip: 'bg-amber-50 dark:bg-amber-500/15 text-amber-600 dark:text-amber-400 border-amber-100 dark:border-amber-500/20',       bar: 'bg-amber-500' },
+      'Computer Science': { emoji: '💻', chip: 'bg-violet-50 dark:bg-violet-500/15 text-violet-600 dark:text-violet-400 border-violet-100 dark:border-violet-500/20', bar: 'bg-violet-500' },
+      'History':          { emoji: '🏛️', chip: 'bg-orange-50 dark:bg-orange-500/15 text-orange-600 dark:text-orange-400 border-orange-100 dark:border-orange-500/20', bar: 'bg-orange-500' },
+      'Physics':          { emoji: '⚡', chip: 'bg-cyan-50 dark:bg-cyan-500/15 text-cyan-600 dark:text-cyan-400 border-cyan-100 dark:border-cyan-500/20',           bar: 'bg-cyan-500' },
+      'Chemistry':        { emoji: '🧪', chip: 'bg-pink-50 dark:bg-pink-500/15 text-pink-600 dark:text-pink-400 border-pink-100 dark:border-pink-500/20',           bar: 'bg-pink-500' },
+      'General':          { emoji: '📋', chip: 'bg-slate-100 dark:bg-slate-500/15 text-slate-600 dark:text-slate-300 border-slate-200 dark:border-slate-500/20',     bar: 'bg-slate-500' }
+    };
+    const FALLBACK_META = SUBJECT_META['General'];
+
+    const PRIORITY_META = {
+      High:   { border: 'border-l-rose-500',   badge: 'bg-rose-50 dark:bg-rose-500/15 text-rose-600 dark:text-rose-400 border-rose-100 dark:border-rose-500/20' },
+      Medium: { border: 'border-l-amber-400',  badge: 'bg-amber-50 dark:bg-amber-500/15 text-amber-600 dark:text-amber-400 border-amber-100 dark:border-amber-500/20' },
+      Low:    { border: 'border-l-emerald-400', badge: 'bg-emerald-50 dark:bg-emerald-500/15 text-emerald-600 dark:text-emerald-400 border-emerald-100 dark:border-emerald-500/20' }
+    };
+
+    /* ---------- Date helpers ---------- */
+    function isoDate(d) {
+      return d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0');
+    }
+    function fromISO(iso) {
+      const parts = String(iso || '').split('-').map(Number);
+      return new Date(parts[0] || 2000, (parts[1] || 1) - 1, parts[2] || 1);
+    }
+    function todayISO() { return isoDate(new Date()); }
+    function addDaysISO(iso, days) {
+      const d = fromISO(iso);
+      d.setDate(d.getDate() + days);
+      return isoDate(d);
+    }
+    function startOfWeek(date) {
+      const d = new Date(date);
+      const day = (d.getDay() + 6) % 7; // Monday = 0
+      d.setDate(d.getDate() - day);
+      d.setHours(0, 0, 0, 0);
+      return d;
+    }
+    function dateLabel(iso) {
+      const today = todayISO();
+      if (iso === today) return 'Today';
+      if (iso === addDaysISO(today, 1)) return 'Tomorrow';
+      if (iso === addDaysISO(today, -1)) return 'Yesterday';
+      return fromISO(iso).toLocaleDateString(undefined, { weekday: 'short', day: 'numeric', month: 'short' });
+    }
+    function longDate(iso) {
+      return fromISO(iso).toLocaleDateString(undefined, { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' });
+    }
+    function escapeHtml(str) {
+      return String(str).replace(/[&<>"']/g, m => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[m]));
+    }
+
+    /* ---------- Defaults ---------- */
+    // New visitors start with an empty board — no sample tasks are seeded.
+    const DEFAULT_TASKS = [];
+
+    function normalizeTask(task) {
+      return {
+        id: Number(task.id) || Date.now(),
+        title: String(task.title || 'Untitled task'),
+        category: task.category || 'General',
+        priority: PRIORITY_META[task.priority] ? task.priority : 'Medium',
+        time: task.time || '09:00',
+        date: task.date || todayISO(),
+        completed: !!task.completed,
+        notified: !!task.notified
+      };
+    }
+
+    function loadTasks() {
+      try {
+        const stored = JSON.parse(localStorage.getItem(TASK_KEY));
+        if (Array.isArray(stored)) return stored.map(normalizeTask);
+      } catch (e) { /* ignore corrupt data */ }
+      return DEFAULT_TASKS.map(t => ({ ...t }));
+    }
+
+    let tasks = loadTasks();
+    let notifications = (() => {
+      try {
+        const stored = JSON.parse(localStorage.getItem(NOTIF_KEY));
+        if (Array.isArray(stored)) return stored;
+      } catch (e) { /* ignore */ }
+      return [];
+    })();
+    let settings = (() => {
+      try {
+        return Object.assign({ desktopNotif: true, soundAlert: true }, JSON.parse(localStorage.getItem(SETTINGS_KEY)) || {});
+      } catch (e) { return { desktopNotif: true, soundAlert: true }; }
+    })();
+
+    let currentFilter = 'all';
+    let currentView = 'dashboard';
+    let searchQuery = '';
+    let showAllCategories = false;
+    let deleteTargetId = null;
+    let audioCtx = null;
+
+    let plannerMode = 'week';
+    let plannerAnchor = new Date();
+    let plannerSelectedDate = todayISO();
+
+    /* ---------- Who is using the app ---------- */
+    const USER_KEY = 'studyflow_user';
+
+    function loadUserName() {
+      try {
+        const stored = JSON.parse(localStorage.getItem(USER_KEY) || '{}');
+        return typeof stored.name === 'string' ? stored.name.trim() : '';
+      } catch (e) { return ''; }
+    }
+
+    let userName = loadUserName();
+
+    function updateNameUI() {
+      const name = userName || 'there';
+      const header = document.getElementById('header-user-name');
+      const avatar = document.getElementById('avatar-initial');
+      const title = document.getElementById('welcome-title');
+      const input = document.getElementById('settings-name');
+
+      if (header) header.textContent = userName || 'Student';
+      if (avatar) avatar.textContent = (userName || 'S').charAt(0).toUpperCase();
+      if (title) title.textContent = userName ? 'Ready to study, ' + userName + '? Let\'s go! 🎯' : "Ready to study? Let's go! 🎯";
+      if (input && document.activeElement !== input) input.value = userName;
+    }
+
+    function saveUserName(value) {
+      userName = String(value || '').trim().slice(0, 24);
+      try { localStorage.setItem(USER_KEY, JSON.stringify({ name: userName })); } catch (e) {}
+      updateNameUI();
+    }
+
+    function updateNameFromSettings(value) {
+      const name = String(value || '').trim();
+      if (!name) {
+        const input = document.getElementById('settings-name');
+        if (input) input.value = userName;
+        return;
+      }
+      saveUserName(name);
+      showToast('Name updated', 'success');
+    }
+
+    function openOnboarding() {
+      const modal = document.getElementById('onboarding');
+      if (!modal) return;
+      modal.classList.remove('hidden');
+      setTimeout(() => {
+        const input = document.getElementById('onboarding-name');
+        if (input) input.focus();
+      }, 250);
+    }
+
+    function closeOnboarding() {
+      const modal = document.getElementById('onboarding');
+      if (modal) modal.classList.add('hidden');
+    }
+
+    async function shareApp() {
+      const total = tasks.length;
+      const done = tasks.filter(t => t.completed).length;
+      const line = (userName ? userName + ' is' : 'I am') + ' using StudyFlow to keep study tasks on track — ' + done + '/' + total + ' tasks done.';
+      const canLink = location.protocol === 'http:' || location.protocol === 'https:';
+      const link = canLink ? location.href.split('#')[0] : '';
+
+      if (navigator.share) {
+        try {
+          await navigator.share({ title: 'StudyFlow', text: line, url: link || undefined });
+          showToast('Shared! 🎉', 'success');
+          return;
+        } catch (e) {
+          if (e && e.name === 'AbortError') return;
+        }
+      }
+
+      const payload = link ? line + '\n' + link : line;
+      try {
+        await navigator.clipboard.writeText(payload);
+        showToast(link ? 'Link copied — paste it anywhere' : 'Progress copied to clipboard', 'success');
+      } catch (e) {
+        showToast('Sharing is not available in this browser', 'error');
+      }
+    }
+
+    /* ---------- Theme ---------- */
+    function isDark() { return document.documentElement.classList.contains('dark'); }
+
+    function applyTheme(dark) {
+      document.documentElement.classList.toggle('dark', dark);
+      document.documentElement.classList.toggle('light', !dark);
+      try { localStorage.setItem(THEME_KEY, dark ? 'dark' : 'light'); } catch (e) {}
+      renderThemeUI();
+      const meta = document.querySelector('meta[name="theme-color"]');
+      if (meta) meta.setAttribute('content', dark ? '#0F172A' : '#4F46E5');
+      const btn = document.getElementById('theme-icon-btn');
+      if (btn) { btn.classList.remove('icon-spin'); void btn.offsetWidth; btn.classList.add('icon-spin'); }
+    }
+
+    // Animated theme switch: a circle in the new theme's colour wipes across the screen.
+    function setTheme(mode, event) {
+      const dark = mode === 'dark';
+      if (dark === isDark()) return;
+
+      const x = event && event.clientX ? event.clientX : window.innerWidth - 70;
+      const y = event && event.clientY ? event.clientY : 70;
+
+      document.querySelectorAll('.theme-ripple').forEach(el => el.remove());
+      const ripple = document.createElement('span');
+      ripple.className = 'theme-ripple ' + (dark ? 'ripple-dark' : 'ripple-light');
+      ripple.style.left = x + 'px';
+      ripple.style.top = y + 'px';
+      document.body.appendChild(ripple);
+      requestAnimationFrame(() => requestAnimationFrame(() => ripple.classList.add('ripple-open')));
+
+      // Swap the theme once the circle covers the screen, then reveal it again.
+      setTimeout(() => {
+        document.documentElement.classList.add('no-theme-transition');
+        applyTheme(dark);
+      }, 380);
+
+      setTimeout(() => ripple.classList.add('ripple-fade'), 440);
+
+      setTimeout(() => {
+        ripple.remove();
+        requestAnimationFrame(() => document.documentElement.classList.remove('no-theme-transition'));
+      }, 820);
+    }
+
+    function toggleTheme(event) { setTheme(isDark() ? 'light' : 'dark', event); }
+
+    function renderThemeUI() {
+      const dark = isDark();
+      document.querySelectorAll('[data-theme-btn]').forEach(btn => {
+        const active = btn.dataset.themeBtn === (dark ? 'dark' : 'light');
+        btn.classList.toggle('bg-white', active);
+        btn.classList.toggle('dark:bg-slate-600', active);
+        btn.classList.toggle('shadow-sm', active);
+        btn.classList.toggle('text-indigo-600', active);
+        btn.classList.toggle('dark:text-indigo-400', active);
+        btn.classList.toggle('text-slate-500', !active);
+        btn.classList.toggle('dark:text-slate-400', !active);
+        btn.classList.toggle('hover:text-slate-900', !active);
+        btn.classList.toggle('dark:hover:text-white', !active);
+      });
+    }
+
+    /* ---------- Toast ---------- */
+    function showToast(message, type) {
+      type = type || 'success';
+      const container = document.getElementById('toast-container');
+      const colors = { success: 'bg-emerald-600', error: 'bg-rose-600', info: 'bg-indigo-600', warning: 'bg-amber-500' };
+      const icons = { success: 'check-circle', error: 'x-circle', info: 'info', warning: 'alert-triangle' };
+
+      const toast = document.createElement('div');
+      toast.className = 'toast-enter pointer-events-auto flex items-center gap-3 ' + (colors[type] || colors.info) + ' text-white px-5 py-3.5 rounded-2xl shadow-xl text-xs font-bold min-w-[240px] max-w-[320px]';
+      toast.innerHTML =
+        '<i data-lucide="' + (icons[type] || 'info') + '" class="w-4 h-4 shrink-0"></i>' +
+        '<span class="flex-1">' + escapeHtml(message) + '</span>' +
+        '<button onclick="this.parentElement.remove()" class="ml-2 hover:bg-white/20 rounded-lg p-1 transition-colors" aria-label="Dismiss"><i data-lucide="x" class="w-3 h-3"></i></button>';
+      container.appendChild(toast);
+      lucide.createIcons();
+
+      setTimeout(() => {
+        toast.classList.remove('toast-enter');
+        toast.classList.add('toast-exit');
+        setTimeout(() => toast.remove(), 300);
+      }, 3500);
+    }
+
+    /* ---------- Sidebar ---------- */
+    function openSidebar() {
+      document.getElementById('sidebar').classList.remove('sidebar-closed');
+      document.getElementById('sidebar-overlay').classList.remove('hidden');
+    }
+    function closeSidebar() {
+      document.getElementById('sidebar').classList.add('sidebar-closed');
+      document.getElementById('sidebar-overlay').classList.add('hidden');
+    }
+
+    /* ---------- Modal ---------- */
+    function openModal(editId, presetDate) {
+      const modal = document.getElementById('task-modal');
+      const form = document.getElementById('task-form');
+      const dateInput = document.getElementById('task-date');
+
+      form.reset();
+      document.getElementById('task-edit-id').value = '';
+
+      if (editId) {
+        const task = tasks.find(t => t.id === Number(editId));
+        if (task) {
+          document.getElementById('modal-title').textContent = 'Edit Task';
+          document.getElementById('modal-submit-btn').textContent = 'Update Task';
+          document.getElementById('task-edit-id').value = task.id;
+          document.getElementById('task-title').value = task.title;
+          document.getElementById('task-category').value = task.category;
+          document.getElementById('task-priority').value = task.priority;
+          document.getElementById('task-time').value = task.time;
+          dateInput.value = task.date;
+        }
+      } else {
+        document.getElementById('modal-title').textContent = 'New Study Task';
+        document.getElementById('modal-submit-btn').textContent = 'Save Task';
+        dateInput.value = presetDate || plannerSelectedDate || todayISO();
+      }
+
+      modal.classList.remove('hidden');
+      setTimeout(() => document.getElementById('task-title').focus(), 120);
+    }
+
+    function closeModal() {
+      document.getElementById('task-modal').classList.add('hidden');
+      document.getElementById('task-form').reset();
+      document.getElementById('task-edit-id').value = '';
+    }
+
+    /* ---------- Notifications ---------- */
+    function toggleNotifications(event) {
+      if (event) event.stopPropagation();
+      document.getElementById('notif-dropdown').classList.toggle('hidden');
+      renderNotifications();
+    }
+    function closeNotifications() {
+      document.getElementById('notif-dropdown').classList.add('hidden');
+    }
+
+    function renderNotifications() {
+      const list = document.getElementById('notif-list');
+      const dot = document.getElementById('notif-dot');
+
+      if (!notifications.length) {
+        list.innerHTML = '<p class="text-center text-slate-400 dark:text-slate-500 py-4 text-xs font-medium">All caught up! 🎉</p>';
+        dot.classList.add('hidden');
+        return;
+      }
+
+      dot.classList.remove('hidden');
+      const iconMap = { warning: 'clock', success: 'check-circle', info: 'sparkles' };
+      const colorMap = { warning: 'text-amber-500', success: 'text-emerald-500', info: 'text-indigo-500' };
+
+      list.innerHTML = notifications.map(n =>
+        '<div class="p-2.5 rounded-xl bg-slate-50 dark:bg-slate-700/50 flex items-start gap-2.5 hover:bg-slate-100 dark:hover:bg-slate-700 transition-colors">' +
+          '<i data-lucide="' + (iconMap[n.type] || 'bell') + '" class="w-4 h-4 ' + (colorMap[n.type] || 'text-indigo-500') + ' shrink-0 mt-0.5"></i>' +
+          '<div class="flex-1 min-w-0">' +
+            '<p class="text-slate-700 dark:text-slate-200 font-medium break-words">' + escapeHtml(n.text) + '</p>' +
+            '<p class="text-[10px] text-slate-400 dark:text-slate-500 mt-0.5">' + escapeHtml(n.time || 'Just now') + '</p>' +
+          '</div>' +
+        '</div>'
+      ).join('');
+      lucide.createIcons();
+    }
+
+    function clearNotifications() {
+      notifications = [];
+      try { localStorage.setItem(NOTIF_KEY, JSON.stringify(notifications)); } catch (e) {}
+      renderNotifications();
+      showToast('Notifications cleared', 'success');
+    }
+
+    /* ---------- Navigation ---------- */
+    function handleNavClick(event, element, viewType) {
+      if (event) event.preventDefault();
+
+      document.querySelectorAll('#sidebar-nav .nav-item').forEach(el => {
+        el.className = 'nav-item flex items-center gap-3 px-3.5 py-3 rounded-2xl text-slate-500 dark:text-slate-400 hover:bg-slate-50 dark:hover:bg-slate-700/60 font-semibold text-sm transition-all';
+      });
+      if (element) {
+        element.className = 'nav-item flex items-center gap-3 px-3.5 py-3 rounded-2xl bg-indigo-50 dark:bg-indigo-500/15 text-indigo-600 dark:text-indigo-400 font-bold text-sm transition-all';
+      }
+
+      currentView = viewType;
+
+      document.getElementById('view-dashboard').classList.toggle('hidden', viewType !== 'dashboard');
+      document.getElementById('view-schedule').classList.toggle('hidden', viewType !== 'schedule');
+      document.getElementById('view-settings').classList.toggle('hidden', viewType !== 'settings');
+
+      const taskSection = document.getElementById('task-section');
+      taskSection.classList.toggle('hidden', viewType === 'schedule' || viewType === 'settings');
+
+      const titles = {
+        dashboard: "Today's Study Tasks",
+        tasks: 'All My Tasks',
+        completed: 'Completed Tasks'
+      };
+      document.getElementById('task-section-title').textContent = titles[viewType] || "Today's Study Tasks";
+
+      if (viewType === 'tasks') filterTasks('pending');
+      else if (viewType === 'completed') filterTasks('completed');
+      else if (viewType === 'dashboard') filterTasks('all');
+      else if (viewType === 'schedule') renderPlanner();
+
+      if (viewType === 'settings') { applySettingsUI(); renderThemeUI(); }
+
+      closeSidebar();
+    }
+
+    /* ---------- Tasks ---------- */
+    function saveTasks() {
+      try { localStorage.setItem(TASK_KEY, JSON.stringify(tasks)); } catch (e) {}
+      renderAll();
+    }
+
+    function setStat(el, value) {
+      if (!el) return;
+      const next = String(value);
+      if (el.textContent !== next) {
+        el.textContent = next;
+        el.classList.remove('pop-value');
+        void el.offsetWidth;
+        el.classList.add('pop-value');
+      }
+    }
+
+    function filteredTasks() {
+      const query = searchQuery;
+      return tasks
+        .filter(task => {
+          const matchesTab = currentFilter === 'all' ? true : currentFilter === 'pending' ? !task.completed : task.completed;
+          const haystack = (task.title + ' ' + task.category + ' ' + task.priority + ' ' + task.date).toLowerCase();
+          return matchesTab && (!query || haystack.includes(query));
+        })
+        .sort((a, b) => {
+          if (a.completed !== b.completed) return a.completed ? 1 : -1;
+          return (a.date + ' ' + a.time).localeCompare(b.date + ' ' + b.time);
+        });
+    }
+
+    function renderTasks() {
+      const container = document.getElementById('task-list-container');
+      const list = filteredTasks();
+
+      if (!list.length) {
+        const messages = {
+          all: { icon: 'inbox', text: searchQuery ? 'No tasks match your search.' : 'No tasks yet. Add your first study task!' },
+          pending: { icon: 'check-check', text: 'All done! No pending tasks 🎉' },
+          completed: { icon: 'trophy', text: 'Nothing completed yet. You got this! 💪' }
+        };
+        const msg = messages[currentFilter] || messages.all;
+        container.innerHTML =
+          '<div class="bg-white dark:bg-slate-800 rounded-3xl p-10 text-center border border-slate-200 dark:border-slate-700/80 shadow-sm">' +
+            '<div class="w-16 h-16 rounded-2xl bg-slate-50 dark:bg-slate-700 flex items-center justify-center mx-auto mb-4">' +
+              '<i data-lucide="' + msg.icon + '" class="w-8 h-8 text-slate-300 dark:text-slate-500"></i>' +
+            '</div>' +
+            '<p class="text-sm font-bold text-slate-400 dark:text-slate-500 mb-4">' + msg.text + '</p>' +
+            '<button onclick="openModal()" data-pop class="text-xs font-bold text-indigo-600 dark:text-indigo-400 bg-indigo-50 dark:bg-indigo-500/15 hover:bg-indigo-100 dark:hover:bg-indigo-500/25 px-4 py-2 rounded-xl active:scale-95 transition-all">+ Add Task</button>' +
+          '</div>';
+        lucide.createIcons();
+        return;
+      }
+
+      container.innerHTML = list.map((task, index) => {
+        const p = PRIORITY_META[task.priority] || PRIORITY_META.Medium;
+        const meta = SUBJECT_META[task.category] || FALLBACK_META;
+        const overdue = !task.completed && task.date < todayISO();
+
+        return '<div class="task-card group bg-white dark:bg-slate-800 p-4 sm:p-5 rounded-3xl border border-slate-200 dark:border-slate-700/80 border-l-4 ' + p.border + ' shadow-sm flex items-center justify-between gap-3 sm:gap-4 transition-all duration-300 hover:shadow-lg hover:-translate-y-0.5 ' + (task.completed ? 'opacity-60' : '') + '" style="animation-delay:' + Math.min(index * 0.045, 0.4) + 's">' +
+          '<div class="flex items-center gap-3 sm:gap-4 flex-1 min-w-0">' +
+            '<button onclick="toggleTask(' + task.id + ')" class="check-pop w-7 h-7 rounded-xl flex items-center justify-center shrink-0 transition-all ' + (task.completed ? 'bg-indigo-600 text-white shadow-sm' : 'bg-slate-100 dark:bg-slate-700 hover:bg-indigo-100 dark:hover:bg-indigo-500/20 hover:text-indigo-600 dark:hover:text-indigo-400 text-transparent') + '" aria-label="Toggle complete">' +
+              '<i data-lucide="check" class="w-4 h-4 stroke-[3]"></i>' +
+            '</button>' +
+            '<div class="min-w-0 flex-1">' +
+              '<h4 class="font-bold text-sm truncate ' + (task.completed ? 'line-through text-slate-400 dark:text-slate-500' : 'text-slate-900 dark:text-white') + '">' + escapeHtml(task.title) + '</h4>' +
+              '<div class="flex items-center gap-2 mt-1.5 flex-wrap">' +
+                '<span class="text-[10px] font-extrabold px-2 py-0.5 rounded-lg border ' + meta.chip + '">' + meta.emoji + ' ' + escapeHtml(task.category) + '</span>' +
+                '<span class="text-[10px] font-extrabold px-2 py-0.5 rounded-lg border ' + p.badge + '">' + task.priority + '</span>' +
+                '<span class="text-xs text-slate-400 dark:text-slate-500 flex items-center gap-1 font-medium">' +
+                  '<i data-lucide="clock" class="w-3 h-3"></i>' + task.time +
+                '</span>' +
+                '<span class="text-[10px] font-bold px-2 py-0.5 rounded-lg ' + (overdue ? 'bg-rose-50 dark:bg-rose-500/15 text-rose-600 dark:text-rose-400' : 'bg-slate-100 dark:bg-slate-700/70 text-slate-500 dark:text-slate-400') + '">' + dateLabel(task.date) + '</span>' +
+              '</div>' +
+            '</div>' +
+          '</div>' +
+          '<div class="flex items-center gap-1 shrink-0">' +
+            '<button onclick="editTask(' + task.id + ')" class="p-2 rounded-xl text-slate-300 dark:text-slate-600 hover:text-indigo-500 dark:hover:text-indigo-400 hover:bg-indigo-50 dark:hover:bg-indigo-500/10 active:scale-90 transition-all" title="Edit">' +
+              '<i data-lucide="pencil" class="w-4 h-4"></i>' +
+            '</button>' +
+            '<button onclick="requestDelete(' + task.id + ')" class="p-2 rounded-xl text-slate-300 dark:text-slate-600 hover:text-rose-500 dark:hover:text-rose-400 hover:bg-rose-50 dark:hover:bg-rose-500/10 active:scale-90 transition-all" title="Delete">' +
+              '<i data-lucide="trash-2" class="w-4 h-4"></i>' +
+            '</button>' +
+          '</div>' +
+        '</div>';
+      }).join('');
+
+      lucide.createIcons();
+    }
+
+    function renderStats() {
+      const total = tasks.length;
+      const completed = tasks.filter(t => t.completed).length;
+      const pending = total - completed;
+      const high = tasks.filter(t => t.priority === 'High' && !t.completed).length;
+      const percent = total === 0 ? 0 : Math.round((completed / total) * 100);
+
+      setStat(document.getElementById('pending-count'), pending);
+      setStat(document.getElementById('completed-stat'), completed);
+      setStat(document.getElementById('total-stat'), total);
+      setStat(document.getElementById('progress-percent-text'), percent + '%');
+      setStat(document.getElementById('stat-total'), total);
+      setStat(document.getElementById('stat-pending'), pending);
+      setStat(document.getElementById('stat-completed'), completed);
+      setStat(document.getElementById('stat-high'), high);
+
+      document.getElementById('svg-progress').setAttribute('stroke-dasharray', percent + ', 100');
+    }
+
+    function renderCategories() {
+      const container = document.getElementById('category-cards');
+      const toggleBtn = document.getElementById('category-toggle-btn');
+      const groups = {};
+
+      tasks.forEach(t => {
+        if (!groups[t.category]) groups[t.category] = [];
+        groups[t.category].push(t);
+      });
+      const entries = Object.entries(groups).sort((a, b) => b[1].length - a[1].length);
+
+      if (!entries.length) {
+        container.innerHTML = '<p class="col-span-full text-sm text-slate-400 dark:text-slate-500 text-center py-6">Add study tasks to see subject progress here.</p>';
+        toggleBtn.classList.add('hidden');
+        toggleBtn.classList.remove('flex');
+        return;
+      }
+
+      toggleBtn.classList.remove('hidden');
+      toggleBtn.classList.add('flex');
+      const shown = showAllCategories ? entries : entries.slice(0, 3);
+
+      container.innerHTML = shown.map(([name, list]) => {
+        const meta = SUBJECT_META[name] || FALLBACK_META;
+        const done = list.filter(t => t.completed).length;
+        const pct = Math.round((done / list.length) * 100);
+        return '<div class="group bg-white dark:bg-slate-800 p-5 rounded-3xl border border-slate-200 dark:border-slate-700/80 shadow-sm hover:shadow-lg hover:-translate-y-1 transition-all duration-300">' +
+          '<div class="flex items-start justify-between mb-4">' +
+            '<div class="w-11 h-11 rounded-2xl border ' + meta.chip + ' flex items-center justify-center text-xl group-hover:scale-110 transition-transform duration-300">' + meta.emoji + '</div>' +
+            '<span class="text-[11px] font-extrabold px-2.5 py-1 rounded-full border ' + meta.chip + '">' + pct + '%</span>' +
+          '</div>' +
+          '<h4 class="font-bold text-slate-900 dark:text-white text-sm">' + escapeHtml(name) + '</h4>' +
+          '<p class="text-xs text-slate-400 dark:text-slate-500 mt-0.5">' + done + ' of ' + list.length + ' tasks done</p>' +
+          '<div class="mt-3 w-full bg-slate-100 dark:bg-slate-700 h-2 rounded-full overflow-hidden">' +
+            '<div class="relative h-full rounded-full ' + meta.bar + ' transition-all duration-700" style="width:' + pct + '%">' +
+              '<span class="progress-shimmer absolute inset-0 rounded-full"></span>' +
+            '</div>' +
+          '</div>' +
+        '</div>';
+      }).join('');
+
+      toggleBtn.innerHTML = showAllCategories
+        ? 'Show Less <i data-lucide="chevron-up" class="w-3.5 h-3.5"></i>'
+        : 'View All <i data-lucide="chevron-down" class="w-3.5 h-3.5"></i>';
+      lucide.createIcons();
+    }
+
+    function toggleAllCategories() {
+      showAllCategories = !showAllCategories;
+      renderCategories();
+    }
+
+    /* ---------- Streak ---------- */
+    function renderStreak() {
+      const dots = document.getElementById('streak-dots');
+      const text = document.getElementById('streak-text');
+      if (!dots) return;
+
+      const days = ['M', 'T', 'W', 'T', 'F', 'S', 'S'];
+      const todayIdx = (new Date().getDay() + 6) % 7;
+      const doneToday = tasks.some(t => t.completed && t.date === todayISO());
+
+      dots.innerHTML = days.map((d, i) => {
+        const active = i < todayIdx || (i === todayIdx && doneToday);
+        return '<div class="w-5 h-5 rounded-full text-[9px] font-bold flex items-center justify-center ' +
+          (active ? 'bg-indigo-600 text-white' : 'bg-slate-200 dark:bg-slate-600 text-slate-400 dark:text-slate-500') + '">' + d + '</div>';
+      }).join('');
+
+      if (text) {
+        text.textContent = doneToday
+          ? 'Nice! You already finished a task today 🔥'
+          : 'Complete a task today to keep your streak!';
+      }
+    }
+
+    function renderAll() {
+      renderStats();
+      renderTasks();
+      renderCategories();
+      renderStreak();
+      if (currentView === 'schedule') { renderPlanner(); renderSelectedDay(); }
+    }
+
+    function toggleTask(id) {
+      const task = tasks.find(t => Number(t.id) === Number(id));
+      if (!task) return;
+      task.completed = !task.completed;
+      const short = task.title.length > 34 ? task.title.slice(0, 34) + '…' : task.title;
+      showToast(task.completed ? '"' + short + '" done! ✅' : '"' + short + '" back to pending', task.completed ? 'success' : 'info');
+      saveTasks();
+    }
+
+    function editTask(id) { openModal(id); }
+
+    function requestDelete(id) {
+      deleteTargetId = id;
+      const task = tasks.find(t => Number(t.id) === Number(id));
+      document.getElementById('delete-title').textContent = 'Delete Task?';
+      document.getElementById('delete-text').textContent = 'Remove "' + (task ? task.title : 'this task') + '"?';
+      document.getElementById('delete-modal').classList.remove('hidden');
+    }
+
+    function confirmDelete() {
+      if (deleteTargetId === 'ALL') {
+        const count = tasks.length;
+        tasks = [];
+        showToast('Cleared ' + count + ' tasks', 'success');
+      } else if (deleteTargetId !== null) {
+        tasks = tasks.filter(t => Number(t.id) !== Number(deleteTargetId));
+        showToast('Task deleted', 'success');
+      }
+      deleteTargetId = null;
+      document.getElementById('delete-modal').classList.add('hidden');
+      saveTasks();
+    }
+
+    function cancelDelete() {
+      deleteTargetId = null;
+      document.getElementById('delete-modal').classList.add('hidden');
+    }
+
+    function clearAllTasks() {
+      if (!tasks.length) { showToast('No tasks to clear', 'info'); return; }
+      deleteTargetId = 'ALL';
+      document.getElementById('delete-title').textContent = 'Clear All Tasks?';
+      document.getElementById('delete-text').textContent = 'This will permanently delete all ' + tasks.length + ' tasks.';
+      document.getElementById('delete-modal').classList.remove('hidden');
+    }
+
+    function resetApp() {
+      tasks = DEFAULT_TASKS.map(t => ({ ...t }));
+      saveTasks();
+      showToast('App reset to defaults', 'success');
+    }
+
+    function filterTasks(type) {
+      currentFilter = type;
+      document.querySelectorAll('.task-tab').forEach(tab => {
+        const active = tab.dataset.filter === type;
+        tab.className = 'task-tab px-3.5 py-1.5 text-xs font-bold rounded-xl transition-all ' +
+          (active
+            ? 'bg-white dark:bg-slate-600 text-indigo-600 dark:text-indigo-400 shadow-sm'
+            : 'text-slate-500 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white');
+      });
+      renderTasks();
+    }
+
+    /* ---------- Planner ---------- */
+    function setPlannerMode(mode) {
+      plannerMode = mode;
+      renderPlanner();
+    }
+    function shiftPlanner(direction) {
+      const d = new Date(plannerAnchor);
+      if (plannerMode === 'week') d.setDate(d.getDate() + direction * 7);
+      else d.setMonth(d.getMonth() + direction);
+      plannerAnchor = d;
+      renderPlanner();
+    }
+    function goPlannerToday() {
+      plannerAnchor = new Date();
+      plannerSelectedDate = todayISO();
+      renderPlanner();
+      renderSelectedDay();
+    }
+    function selectPlannerDate(iso) {
+      plannerSelectedDate = iso;
+      renderPlanner();
+      renderSelectedDay();
+    }
+
+    function taskCountsByDate() {
+      const counts = {};
+      tasks.forEach(t => { counts[t.date] = (counts[t.date] || 0) + 1; });
+      return counts;
+    }
+
+    function dayCell(iso, label, big, counts, extraClass) {
+      const selected = iso === plannerSelectedDate;
+      const isToday = iso === todayISO();
+      const count = counts[iso] || 0;
+      const dots = count === 0 ? '' :
+        '<span class="flex items-center gap-0.5 h-1.5">' +
+          Array.from({ length: Math.min(count, 3) }).map(() =>
+            '<span class="w-1 h-1 rounded-full ' + (selected ? 'bg-white/90' : 'bg-indigo-500 dark:bg-indigo-400') + '"></span>'
+          ).join('') +
+        '</span>';
+
+      const base = 'relative flex flex-col items-center justify-center gap-1 rounded-2xl border transition-all duration-200 hover:-translate-y-0.5 active:scale-95';
+      const state = selected
+        ? 'bg-indigo-600 border-indigo-600 text-white shadow-lg shadow-indigo-500/30'
+        : isToday
+          ? 'bg-indigo-50 dark:bg-indigo-500/15 border-indigo-200 dark:border-indigo-500/30 text-indigo-700 dark:text-indigo-300 hover:border-indigo-300'
+          : 'bg-slate-50 dark:bg-slate-700/40 border-slate-200 dark:border-slate-700 text-slate-600 dark:text-slate-300 hover:border-indigo-300 dark:hover:border-indigo-500/40';
+
+      return '<button onclick="selectPlannerDate(\'' + iso + '\')" class="' + base + ' ' + state + ' ' + (extraClass || '') + '">' +
+        '<span class="text-[10px] font-bold uppercase tracking-wider ' + (selected ? 'text-indigo-100' : 'text-slate-400 dark:text-slate-500') + '">' + label + '</span>' +
+        '<span class="' + big + ' font-extrabold">' + fromISO(iso).getDate() + '</span>' +
+        dots +
+      '</button>';
+    }
+
+    function renderPlanner() {
+      const grid = document.getElementById('planner-grid');
+      const titleEl = document.getElementById('planner-title');
+      const counts = taskCountsByDate();
+
+      const activeCls = 'px-3 py-1.5 text-xs font-bold rounded-lg bg-white dark:bg-slate-600 text-indigo-600 dark:text-indigo-400 shadow-sm transition-all';
+      const idleCls = 'px-3 py-1.5 text-xs font-bold rounded-lg text-slate-500 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white transition-all';
+      document.getElementById('btn-mode-week').className = plannerMode === 'week' ? activeCls : idleCls;
+      document.getElementById('btn-mode-month').className = plannerMode === 'month' ? activeCls : idleCls;
+
+      if (plannerMode === 'week') {
+        const start = startOfWeek(plannerAnchor);
+        const end = addDaysISO(isoDate(start), 6);
+        titleEl.textContent = fromISO(isoDate(start)).toLocaleDateString(undefined, { day: 'numeric', month: 'short' }) +
+          ' – ' + fromISO(end).toLocaleDateString(undefined, { day: 'numeric', month: 'short', year: 'numeric' });
+
+        const cells = WEEKDAYS.map((day, i) => dayCell(addDaysISO(isoDate(start), i), day, 'text-lg sm:text-xl', counts, 'p-2 sm:p-3')).join('');
+        grid.innerHTML = '<div class="grid grid-cols-7 gap-1.5 sm:gap-2">' + cells + '</div>';
+      } else {
+        const year = plannerAnchor.getFullYear();
+        const month = plannerAnchor.getMonth();
+        titleEl.textContent = new Date(year, month, 1).toLocaleDateString(undefined, { month: 'long', year: 'numeric' });
+
+        const first = new Date(year, month, 1);
+        const offset = (first.getDay() + 6) % 7; // Monday-first
+        const daysInMonth = new Date(year, month + 1, 0).getDate();
+
+        let cells = WEEKDAYS.map(d => '<div class="text-center text-[10px] font-bold uppercase tracking-wider text-slate-400 dark:text-slate-500 py-1">' + d + '</div>').join('');
+        for (let i = 0; i < offset; i++) cells += '<div></div>';
+        for (let d = 1; d <= daysInMonth; d++) {
+          cells += dayCell(isoDate(new Date(year, month, d)), '', 'text-sm', counts, 'h-14 sm:h-16');
+        }
+
+        grid.innerHTML = '<div class="grid grid-cols-7 gap-1.5 sm:gap-2">' + cells + '</div>';
+      }
+
+      lucide.createIcons();
+    }
+
+    function renderSelectedDay() {
+      const container = document.getElementById('schedule-tasks');
+      const dayTasks = tasks
+        .filter(t => t.date === plannerSelectedDate)
+        .sort((a, b) => a.time.localeCompare(b.time));
+
+      document.getElementById('selected-day-title').textContent = longDate(plannerSelectedDate);
+      document.getElementById('selected-day-subtitle').textContent = dayTasks.length
+        ? dayTasks.length + ' task' + (dayTasks.length === 1 ? '' : 's') + ' · ' + dayTasks.filter(t => t.completed).length + ' done'
+        : 'No tasks scheduled for this day';
+
+      if (!dayTasks.length) {
+        container.innerHTML =
+          '<div class="text-center py-8">' +
+            '<div class="w-14 h-14 rounded-2xl bg-slate-50 dark:bg-slate-700 flex items-center justify-center mx-auto mb-3">' +
+              '<i data-lucide="calendar-plus" class="w-6 h-6 text-slate-300 dark:text-slate-500"></i>' +
+            '</div>' +
+            '<p class="text-xs font-semibold text-slate-400 dark:text-slate-500 mb-3">Nothing planned here yet.</p>' +
+            '<button onclick="openModal(null, plannerSelectedDate)" class="text-xs font-bold text-indigo-600 dark:text-indigo-400 bg-indigo-50 dark:bg-indigo-500/15 hover:bg-indigo-100 dark:hover:bg-indigo-500/25 px-4 py-2 rounded-xl active:scale-95 transition-all">+ Add a task</button>' +
+          '</div>';
+        lucide.createIcons();
+        return;
+      }
+
+      container.innerHTML = dayTasks.map(task => {
+        const p = PRIORITY_META[task.priority] || PRIORITY_META.Medium;
+        return '<div class="task-card flex items-center gap-3 sm:gap-4 p-3 sm:p-4 bg-slate-50 dark:bg-slate-700/40 rounded-2xl border border-slate-200/70 dark:border-slate-700/60 border-l-4 ' + p.border + ' hover:bg-slate-100 dark:hover:bg-slate-700/60 transition-all ' + (task.completed ? 'opacity-60' : '') + '">' +
+          '<button onclick="toggleTask(' + task.id + ')" class="check-pop w-6 h-6 rounded-lg flex items-center justify-center shrink-0 transition-all ' + (task.completed ? 'bg-indigo-600 text-white' : 'bg-white dark:bg-slate-700 border border-slate-200 dark:border-slate-600 hover:bg-indigo-100 dark:hover:bg-indigo-500/20 text-transparent') + '" aria-label="Toggle complete">' +
+            '<i data-lucide="check" class="w-3.5 h-3.5 stroke-[3]"></i>' +
+          '</button>' +
+          '<div class="min-w-0 flex-1">' +
+            '<h4 class="text-sm font-bold truncate ' + (task.completed ? 'line-through text-slate-400 dark:text-slate-500' : 'text-slate-900 dark:text-white') + '">' + escapeHtml(task.title) + '</h4>' +
+            '<p class="text-[11px] text-slate-400 dark:text-slate-500 mt-0.5">' + (SUBJECT_EMOJI[task.category] || '📋') + ' ' + escapeHtml(task.category) + ' · ' + task.priority + '</p>' +
+          '</div>' +
+          '<span class="text-xs font-extrabold text-indigo-600 dark:text-indigo-400 shrink-0">' + task.time + '</span>' +
+          '<div class="flex items-center gap-0.5 shrink-0">' +
+            '<button onclick="editTask(' + task.id + ')" class="p-1.5 rounded-lg text-slate-400 hover:text-indigo-500 hover:bg-indigo-50 dark:hover:bg-indigo-500/10 transition-all" title="Edit"><i data-lucide="pencil" class="w-3.5 h-3.5"></i></button>' +
+            '<button onclick="requestDelete(' + task.id + ')" class="p-1.5 rounded-lg text-slate-400 hover:text-rose-500 hover:bg-rose-50 dark:hover:bg-rose-500/10 transition-all" title="Delete"><i data-lucide="trash-2" class="w-3.5 h-3.5"></i></button>' +
+          '</div>' +
+        '</div>';
+      }).join('');
+      lucide.createIcons();
+    }
+
+    /* ---------- Settings ---------- */
+    function applySettingsUI() {
+      ['desktopNotif', 'soundAlert'].forEach(key => {
+        const btn = document.getElementById('setting-' + key);
+        if (!btn) return;
+        const dot = btn.querySelector('span');
+        const on = !!settings[key];
+        btn.classList.toggle('bg-indigo-600', on);
+        btn.classList.toggle('bg-slate-300', !on);
+        btn.classList.toggle('dark:bg-slate-600', !on);
+        if (dot) {
+          dot.classList.toggle('right-0.5', on);
+          dot.classList.toggle('left-0.5', !on);
+        }
+      });
+    }
+
+    function toggleSettingSwitch(key, btn) {
+      settings[key] = !settings[key];
+      try { localStorage.setItem(SETTINGS_KEY, JSON.stringify(settings)); } catch (e) {}
+      applySettingsUI();
+      if (key === 'desktopNotif' && settings[key] && 'Notification' in window && Notification.permission === 'default') {
+        Notification.requestPermission();
+      }
+      const label = key === 'desktopNotif' ? 'Desktop notifications' : 'Sound alerts';
+      showToast(label + ' ' + (settings[key] ? 'enabled' : 'disabled'), 'info');
+    }
+
+    /* ---------- Sound ---------- */
+    function initAudio() {
+      if (!audioCtx) {
+        const Ctor = window.AudioContext || window.webkitAudioContext;
+        if (Ctor) audioCtx = new Ctor();
+      }
+    }
+    window.addEventListener('click', initAudio, { once: true });
+
+    function playChimeSound() {
+      if (!audioCtx) return;
+      try {
+        const osc = audioCtx.createOscillator();
+        const gain = audioCtx.createGain();
+        osc.type = 'sine';
+        osc.frequency.setValueAtTime(523.25, audioCtx.currentTime);
+        osc.frequency.exponentialRampToValueAtTime(659.25, audioCtx.currentTime + 0.2);
+        gain.gain.setValueAtTime(0.15, audioCtx.currentTime);
+        gain.gain.exponentialRampToValueAtTime(0.01, audioCtx.currentTime + 0.4);
+        osc.connect(gain);
+        gain.connect(audioCtx.destination);
+        osc.start();
+        osc.stop(audioCtx.currentTime + 0.4);
+      } catch (e) { /* audio may be blocked */ }
+    }
+
+    /* ---------- PWA install banner (install logic lives in /install.js) ---------- */
+    window.addEventListener('studyflow:install-available', () => {
+      let dismissed = null;
+      try { dismissed = localStorage.getItem('studyflow_install_dismissed'); } catch (e) {}
+      if (dismissed || !window.StudyFlowInstall || window.StudyFlowInstall.isInstalled()) return;
+      document.getElementById('install-banner').classList.remove('hidden');
+    });
+
+    window.addEventListener('studyflow:installed', () => {
+      const banner = document.getElementById('install-banner');
+      if (banner) banner.classList.add('hidden');
+      showToast('App installed! 🎉', 'success');
+    });
+
+    function dismissInstall() {
+      document.getElementById('install-banner').classList.add('hidden');
+      try { localStorage.setItem('studyflow_install_dismissed', 'true'); } catch (e) {}
+    }
+
+    /* ---------- Global listeners ---------- */
+    document.getElementById('onboarding-form').addEventListener('submit', event => {
+      event.preventDefault();
+      const input = document.getElementById('onboarding-name');
+      const name = input ? input.value.trim() : '';
+      if (!name) { if (input) input.focus(); return; }
+      saveUserName(name);
+      closeOnboarding();
+      showToast('Welcome, ' + name + '! 👋', 'success');
+    });
+
+    document.getElementById('task-form').addEventListener('submit', event => {
+      event.preventDefault();
+      const editId = document.getElementById('task-edit-id').value;
+      const title = document.getElementById('task-title').value.trim();
+      const category = document.getElementById('task-category').value;
+      const priority = document.getElementById('task-priority').value;
+      const date = document.getElementById('task-date').value || todayISO();
+      const time = document.getElementById('task-time').value;
+
+      if (!title || !time) return;
+
+      if (editId) {
+        tasks = tasks.map(t => Number(t.id) === Number(editId) ? { ...t, title, category, priority, date, time, notified: false } : t);
+        showToast('Task updated ✏️', 'success');
+      } else {
+        tasks.push({ id: Date.now(), title, category, priority, date, time, completed: false, notified: false });
+        showToast('Task created! 📝', 'success');
+        if (date !== plannerSelectedDate) plannerSelectedDate = date;
+      }
+
+      closeModal();
+      saveTasks();
+    });
+
+    document.getElementById('search-input').addEventListener('input', event => {
+      searchQuery = event.target.value.toLowerCase().trim();
+      renderTasks();
+    });
+
+    document.getElementById('task-modal').addEventListener('click', event => {
+      if (event.target.id === 'task-modal') closeModal();
+    });
+    document.getElementById('delete-modal').addEventListener('click', event => {
+      if (event.target.id === 'delete-modal') cancelDelete();
+    });
+
+    document.addEventListener('click', event => {
+      const btn = document.getElementById('notif-btn');
+      const dropdown = document.getElementById('notif-dropdown');
+      if (!btn.contains(event.target) && !dropdown.contains(event.target)) closeNotifications();
+    });
+
+    window.addEventListener('keydown', event => {
+      if (event.key === 'Escape') {
+        closeModal();
+        cancelDelete();
+        closeNotifications();
+        closeSidebar();
+      }
+      if ((event.ctrlKey || event.metaKey) && event.key.toLowerCase() === 'k') {
+        event.preventDefault();
+        document.getElementById('search-input').focus();
+      }
+      const typing = ['INPUT', 'TEXTAREA', 'SELECT'].includes(document.activeElement.tagName);
+      if (!typing && !event.ctrlKey && !event.metaKey && event.key.toLowerCase() === 'n') {
+        event.preventDefault();
+        openModal();
+      }
+    });
+
+    /* ---------- Reminders ---------- */
+    setInterval(() => {
+      const now = new Date();
+      const stamp = String(now.getHours()).padStart(2, '0') + ':' + String(now.getMinutes()).padStart(2, '0');
+      let changed = false;
+
+      tasks.forEach(task => {
+        if (task.completed || task.notified) return;
+        if (task.date !== todayISO() || task.time !== stamp) return;
+
+        if (settings.soundAlert) playChimeSound();
+        showToast('"' + task.title + '" is due now!', 'warning');
+        notifications.unshift({ id: Date.now(), text: '"' + task.title + '" is due now!', type: 'warning', time: 'Just now' });
+        try { localStorage.setItem(NOTIF_KEY, JSON.stringify(notifications)); } catch (e) {}
+        renderNotifications();
+
+        if (settings.desktopNotif && 'Notification' in window && Notification.permission === 'granted') {
+          try { new Notification('StudyFlow ⏰', { body: task.title + ' is due now!', icon: 'icons/icon-192.svg' }); } catch (e) {}
+        }
+
+        task.notified = true;
+        changed = true;
+      });
+
+      if (changed) saveTasks();
+    }, 15000);
+
+    if ('Notification' in window && Notification.permission === 'default') {
+      window.addEventListener('click', function askOnce() {
+        if (Notification.permission === 'default') Notification.requestPermission();
+      }, { once: true });
+    }
+
+    /* ---------- Theme follows the system until the user chooses ---------- */
+    const media = window.matchMedia('(prefers-color-scheme: dark)');
+    const onSystemThemeChange = event => {
+      let saved = null;
+      try { saved = localStorage.getItem(THEME_KEY); } catch (e) {}
+      if (!saved) applyTheme(event.matches);
+    };
+    if (media.addEventListener) media.addEventListener('change', onSystemThemeChange);
+    else if (media.addListener) media.addListener(onSystemThemeChange);
+
+    /* ---------- Service worker / offline ---------- */
+    async function renderOfflineStatus() {
+      const badge = document.getElementById('offline-status');
+      if (!badge) return;
+
+      let cached = location.protocol === 'file:';
+      try {
+        if (window.caches && caches.keys) {
+          const keys = await caches.keys();
+          cached = keys.some(k => k.indexOf('studyflow-') === 0);
+        }
+      } catch (e) { /* storage blocked */ }
+
+      const online = navigator.onLine;
+      let text = 'Online (not cached yet)';
+      let cls = 'bg-slate-100 dark:bg-slate-700 text-slate-500 dark:text-slate-400';
+
+      if (!online) {
+        text = cached ? 'Offline · still working ✓' : 'Offline';
+        cls = cached
+          ? 'bg-amber-50 dark:bg-amber-500/15 text-amber-600 dark:text-amber-400'
+          : 'bg-rose-50 dark:bg-rose-500/15 text-rose-600 dark:text-rose-400';
+      } else if (cached) {
+        text = 'Saved offline ✓';
+        cls = 'bg-emerald-50 dark:bg-emerald-500/15 text-emerald-600 dark:text-emerald-400';
+      }
+
+      badge.textContent = text;
+      badge.className = 'text-[10px] font-extrabold px-2.5 py-1 rounded-full ' + cls;
+    }
+
+    window.addEventListener('online', renderOfflineStatus);
+    window.addEventListener('offline', renderOfflineStatus);
+
+    if ('serviceWorker' in navigator) {
+      navigator.serviceWorker.addEventListener('controllerchange', renderOfflineStatus);
+      window.addEventListener('load', () => {
+        navigator.serviceWorker.register('./sw.js')
+          .then(() => navigator.serviceWorker.ready)
+          .then(() => { renderOfflineStatus(); setTimeout(renderOfflineStatus, 1500); })
+          .catch(() => renderOfflineStatus());
+      });
+    }
+
+    /* ---------- Init ---------- */
+    document.addEventListener('DOMContentLoaded', () => {
+      document.getElementById('welcome-date').textContent = new Date().toLocaleDateString(undefined, { weekday: 'long', day: 'numeric', month: 'long' });
+      document.getElementById('task-date').value = todayISO();
+      renderThemeUI();
+      applySettingsUI();
+      renderStats();
+      renderTasks();
+      renderCategories();
+      renderStreak();
+      renderNotifications();
+      renderPlanner();
+      renderSelectedDay();
+      renderOfflineStatus();
+      updateNameUI();
+      lucide.createIcons();
+      if (!userName) openOnboarding();
+    });
+  </script>
+</body>
+</html>

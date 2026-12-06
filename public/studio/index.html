@@ -1,0 +1,2730 @@
+<!DOCTYPE html>
+<html lang="en" class="">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+  <meta name="color-scheme" content="light dark" />
+  <meta name="description" content="StudyFlow — a daily task manager with a 3D workspace." />
+  <title>StudyFlow — Your day, shaped into clear priorities</title>
+  <meta name="theme-color" content="#4F46E5" />
+  <meta name="msapplication-TileColor" content="#4F46E5" />
+  <link rel="icon" type="image/png" sizes="32x32" href="/icons/favicon-32.png" />
+  <link rel="apple-touch-icon" sizes="180x180" href="/icons/apple-touch-icon.png" />
+  <link rel="manifest" href="/studio/manifest.webmanifest" />
+  <script src="/install.js" defer></script>
+
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
+
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script>
+    tailwind.config = {
+      darkMode: 'class',
+      theme: {
+        extend: {
+          fontFamily: { sans: ['"Plus Jakarta Sans"', 'ui-sans-serif', 'system-ui', 'sans-serif'] },
+        },
+      },
+    }
+  </script>
+
+  <script type="importmap">
+    {
+      "imports": {
+        "three": "https://unpkg.com/three@0.169.0/build/three.module.js"
+      }
+    }
+  </script>
+
+  <style>
+    :root {
+      --bg: #f8fafc;
+      --grid-dot: rgba(15, 23, 42, 0.10);
+      --surface: rgba(255, 255, 255, 0.72);
+      --surface-2: rgba(255, 255, 255, 0.94);
+      --ink: #0f172a;
+      --muted: #475569;
+      --line: rgba(15, 23, 42, 0.10);
+      --brand: #4f46e5;
+      --brand-soft: rgba(79, 70, 229, 0.10);
+      --done: #059669;
+      --orb-a: rgba(129, 140, 248, 0.38);
+      --orb-b: rgba(52, 211, 153, 0.26);
+      --shadow: 0 26px 60px -34px rgba(15, 23, 42, 0.45);
+    }
+
+    html.dark {
+      --bg: #09090b;
+      --grid-dot: rgba(255, 255, 255, 0.09);
+      --surface: rgba(24, 24, 27, 0.72);
+      --surface-2: rgba(24, 24, 27, 0.94);
+      --ink: #fafafa;
+      --muted: #a1a1aa;
+      --line: rgba(255, 255, 255, 0.10);
+      --brand: #818cf8;
+      --brand-soft: rgba(129, 140, 248, 0.16);
+      --done: #34d399;
+      --orb-a: rgba(99, 102, 241, 0.38);
+      --orb-b: rgba(34, 211, 238, 0.26);
+      --shadow: 0 30px 70px -34px rgba(0, 0, 0, 0.9);
+    }
+
+    html, body { background: var(--bg); }
+    body {
+      color: var(--ink);
+      font-family: 'Plus Jakarta Sans', ui-sans-serif, system-ui, sans-serif;
+      -webkit-font-smoothing: antialiased;
+      overflow-x: hidden;
+    }
+    body.app-mode { overflow: hidden; }
+
+    .muted { color: var(--muted); }
+    .hairline { border-color: var(--line); }
+
+    .surface {
+      background: var(--surface);
+      border: 1px solid var(--line);
+      -webkit-backdrop-filter: blur(16px) saturate(130%);
+      backdrop-filter: blur(16px) saturate(130%);
+    }
+    .surface-strong {
+      background: var(--surface-2);
+      border: 1px solid var(--line);
+    }
+
+    :focus-visible {
+      outline: 2px solid var(--brand);
+      outline-offset: 2px;
+      border-radius: 10px;
+    }
+
+    /* ---------- atmospheric background ---------- */
+    .bg-layers { position: fixed; inset: 0; z-index: 0; pointer-events: none; overflow: hidden; }
+
+    .grid-layer {
+      position: absolute; inset: 0;
+      background-image: radial-gradient(var(--grid-dot) 1px, transparent 1px);
+      background-size: 32px 32px;
+      -webkit-mask-image: radial-gradient(circle at 50% 22%, #000 0%, rgba(0, 0, 0, 0.6) 46%, transparent 80%);
+      mask-image: radial-gradient(circle at 50% 22%, #000 0%, rgba(0, 0, 0, 0.6) 46%, transparent 80%);
+    }
+
+    .orb {
+      position: absolute;
+      border-radius: 999px;
+      filter: blur(90px);
+      will-change: transform;
+      animation: drift 26s ease-in-out infinite alternate;
+    }
+    .orb-a {
+      width: 46vw; height: 46vw; max-width: 620px; max-height: 620px;
+      top: -14%; right: -10%;
+      background: radial-gradient(circle at 32% 32%, var(--orb-a), transparent 70%);
+    }
+    .orb-b {
+      width: 40vw; height: 40vw; max-width: 540px; max-height: 540px;
+      bottom: -18%; left: -12%;
+      background: radial-gradient(circle at 62% 40%, var(--orb-b), transparent 70%);
+      animation-duration: 34s;
+      animation-direction: alternate-reverse;
+    }
+
+    @keyframes drift {
+      from { transform: translate3d(0, 0, 0) scale(1); }
+      to   { transform: translate3d(-46px, 42px, 0) scale(1.08); }
+    }
+
+    /* ---------- theme wipe ---------- */
+    .theme-ripple {
+      position: fixed;
+      width: 220vmax; height: 220vmax;
+      border-radius: 50%;
+      transform: translate(-50%, -50%) scale(0);
+      transition: transform 620ms cubic-bezier(0.22, 1, 0.36, 1), opacity 280ms ease;
+      z-index: 90;
+      pointer-events: none;
+    }
+    .theme-ripple.open { transform: translate(-50%, -50%) scale(1); }
+    .theme-ripple.fade { opacity: 0; }
+
+    /* ---------- motion ---------- */
+    @keyframes fadeUp {
+      from { opacity: 0; transform: translateY(14px); }
+      to { opacity: 1; transform: translateY(0); }
+    }
+    .view-enter { animation: fadeUp 0.5s cubic-bezier(0.22, 1, 0.36, 1) both; }
+    .task-enter { animation: fadeUp 0.32s cubic-bezier(0.22, 1, 0.36, 1) both; }
+
+    @keyframes pop {
+      0% { transform: scale(0.8); }
+      55% { transform: scale(1.15); }
+      100% { transform: scale(1); }
+    }
+    .check-pop { animation: pop 0.34s cubic-bezier(0.22, 1, 0.36, 1); }
+
+    @keyframes toastIn {
+      from { opacity: 0; transform: translateY(10px) scale(0.98); }
+      to { opacity: 1; transform: translateY(0) scale(1); }
+    }
+    .toast { animation: toastIn 0.28s cubic-bezier(0.22, 1, 0.36, 1) both; }
+    .toast.out { opacity: 0; transform: translateY(8px); transition: opacity 0.25s ease, transform 0.25s ease; }
+
+    .star-active { color: #d97706; }
+    html.dark .star-active { color: #fbbf24; }
+
+    /* ---------- badges ---------- */
+    .badge {
+      display: inline-flex; align-items: center; gap: 0.3rem;
+      border-radius: 999px; padding: 0.12rem 0.5rem;
+      font-size: 10px; font-weight: 700; letter-spacing: 0.02em; line-height: 1.4;
+    }
+    .badge-high { background: rgba(244, 63, 94, 0.12); color: #be123c; }
+    .badge-medium { background: rgba(245, 158, 11, 0.16); color: #a16207; }
+    .badge-low { background: rgba(16, 185, 129, 0.14); color: #047857; }
+    html.dark .badge-high { background: rgba(244, 63, 94, 0.16); color: #fda4af; }
+    html.dark .badge-medium { background: rgba(245, 158, 11, 0.18); color: #fcd34d; }
+    html.dark .badge-low { background: rgba(16, 185, 129, 0.18); color: #6ee7b7; }
+
+    /* ---------- priorities ---------- */
+    .priority-card {
+      border-radius: 18px; padding: 1px;
+      background: linear-gradient(135deg, rgba(79, 70, 229, 0.55), rgba(16, 185, 129, 0.35));
+    }
+    .priority-card > * { border-radius: 17px; background: var(--surface-2); }
+
+    /* ---------- timer ---------- */
+    .timer-track { fill: none; stroke: var(--line); stroke-width: 8; }
+    .timer-progress {
+      fill: none; stroke: var(--brand); stroke-width: 8; stroke-linecap: round;
+      transform: rotate(-90deg); transform-origin: 50% 50%;
+      transition: stroke-dashoffset 0.35s linear;
+    }
+    .timer-progress.done { stroke: var(--done); }
+
+    /* ---------- drawer ---------- */
+    #drawer { transition: transform 0.34s cubic-bezier(0.22, 1, 0.36, 1); }
+    #drawer.open { transform: translateX(0); }
+
+    /* ---------- sidebar ---------- */
+    #sidebar { transition: transform 0.3s cubic-bezier(0.22, 1, 0.36, 1), margin-left 0.3s ease; }
+    @media (max-width: 1023px) {
+      #sidebar { transform: translateX(-100%); }
+      #sidebar.open { transform: translateX(0); }
+    }
+    @media (min-width: 1024px) {
+      #app-shell.sidebar-collapsed #sidebar { margin-left: -18rem; }
+    }
+
+    /* ---------- misc ---------- */
+    * { -webkit-tap-highlight-color: transparent; }
+    ::-webkit-scrollbar { width: 10px; height: 10px; }
+    ::-webkit-scrollbar-thumb { background: rgba(100, 116, 139, 0.35); border-radius: 999px; border: 3px solid transparent; background-clip: content-box; }
+    ::-webkit-scrollbar-track { background: transparent; }
+
+    select, input, textarea, button { font: inherit; color: inherit; }
+    select option { color: #0f172a; }
+
+    .chip {
+      display: inline-flex; align-items: center; gap: 0.35rem;
+      border-radius: 999px; padding: 0.3rem 0.7rem;
+      font-size: 11px; font-weight: 600;
+      border: 1px solid var(--line); background: var(--surface);
+      color: var(--muted);
+      transition: color 0.2s ease, background 0.2s ease, border-color 0.2s ease;
+    }
+    .chip[aria-pressed="true"], .chip[data-active="true"] {
+      color: var(--brand); background: var(--brand-soft); border-color: rgba(79, 70, 229, 0.35);
+    }
+
+    /* ---------- dashboard app ---------- */
+    body.app-mode .bg-layers { display: none; }
+    #view-app { background: #f1f5f9; }
+    html.dark #view-app { background: #0b1220; }
+
+    .dash-nav-btn {
+      display: flex; align-items: center; gap: 0.75rem; width: 100%;
+      border-radius: 0.9rem; padding: 0.72rem 0.85rem;
+      font-size: 0.8125rem; font-weight: 600; text-align: left;
+      color: #64748b;
+      transition: background-color 0.18s ease, color 0.18s ease;
+    }
+    .dash-nav-btn:hover { background: rgba(100, 116, 139, 0.10); }
+    .dash-nav-btn[data-active="true"] { background: rgba(99, 102, 241, 0.12); color: #4f46e5; font-weight: 700; }
+    html.dark .dash-nav-btn { color: #94a3b8; }
+    html.dark .dash-nav-btn:hover { background: rgba(148, 163, 184, 0.10); color: #e2e8f0; }
+    html.dark .dash-nav-btn[data-active="true"] { background: rgba(99, 102, 241, 0.20); color: #a5b4fc; }
+
+    .dash-hero {
+      background-image: linear-gradient(120deg, #4f46e5 0%, #6366f1 34%, #7c3aed 72%, #4f46e5 100%);
+      background-size: 200% 200%;
+      box-shadow: 0 26px 60px -30px rgba(79, 70, 229, 0.85);
+      animation: dashDrift 18s ease infinite;
+    }
+    @keyframes dashDrift {
+      0%, 100% { background-position: 0% 50%; }
+      50% { background-position: 100% 50%; }
+    }
+
+    #view-app .task-card { animation: fadeUp 0.3s cubic-bezier(0.22, 1, 0.36, 1) both; }
+
+    #view-app #sidebar { border-radius: 0; }
+
+    @media (prefers-reduced-motion: reduce) {
+      .orb { animation: none !important; }
+      .view-enter, .task-enter, .toast, .check-pop { animation: none !important; }
+      .theme-ripple { transition-duration: 120ms; }
+      * { scroll-behavior: auto !important; }
+    }
+  </style>
+</head>
+
+<body>
+  <!-- ============ atmospheric background ============ -->
+  <div class="bg-layers" aria-hidden="true">
+    <div class="grid-layer"></div>
+    <div class="orb orb-a"></div>
+    <div class="orb orb-b"></div>
+  </div>
+
+  <!-- ===================================================== -->
+  <!-- VIEW 1 · LANDING                                      -->
+  <!-- ===================================================== -->
+  <div id="view-landing" class="view relative z-10">
+    <header class="sticky top-0 z-30">
+      <div class="mx-auto max-w-6xl px-5 sm:px-8">
+        <div class="surface mt-4 flex items-center gap-3 rounded-2xl px-3 py-2.5 sm:px-4">
+          <a href="#landing" class="flex items-center gap-2.5 rounded-xl px-1 py-1" aria-label="StudyFlow home">
+            <span class="grid h-9 w-9 place-items-center rounded-xl text-white" style="background: linear-gradient(135deg, #4f46e5, #6366f1)">
+              <svg viewBox="0 0 24 24" class="h-4.5 w-4.5" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 12.5l5 5L20 6.5" /></svg>
+            </span>
+            <span class="text-[15px] font-extrabold tracking-tight">StudyFlow</span>
+          </a>
+
+          <nav class="ml-2 hidden items-center gap-1 md:flex" aria-label="Landing navigation">
+            <a href="#features" data-pop class="rounded-lg px-3 py-2 text-sm font-medium muted transition hover:text-[color:var(--ink)]">Features</a>
+            <a href="#workflow" data-pop class="rounded-lg px-3 py-2 text-sm font-medium muted transition hover:text-[color:var(--ink)]">Workflow</a>
+            <button data-pop type="button" data-launch-app class="rounded-lg px-3 py-2 text-sm font-medium muted transition hover:text-[color:var(--ink)]">Open App</button>
+          </nav>
+
+          <div class="ml-auto flex items-center gap-2">
+            <button data-pop type="button" data-theme-toggle aria-label="Toggle color theme" class="grid h-9 w-9 place-items-center rounded-xl border hairline transition hover:bg-[color:var(--brand-soft)]">
+              <svg viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true" class="theme-icon-sun"><circle cx="12" cy="12" r="4" /><path d="M12 2v2M12 20v2M2 12h2M20 12h2M5 5l1.5 1.5M17.5 17.5L19 19M19 5l-1.5 1.5M6.5 17.5L5 19" /></svg>
+              <svg viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" class="theme-icon-moon"><path d="M21 12.8A8.5 8.5 0 1111.2 3a6.6 6.6 0 009.8 9.8z" /></svg>
+            </button>
+            <button data-pop type="button" data-launch-app class="rounded-xl px-3.5 py-2 text-sm font-semibold text-white shadow-sm transition hover:brightness-110" style="background: linear-gradient(135deg, #4f46e5, #4338ca)">Launch App</button>
+          </div>
+        </div>
+      </div>
+    </header>
+
+    <main class="mx-auto max-w-6xl px-5 pb-16 sm:px-8">
+      <!-- hero -->
+      <section class="grid items-center gap-10 py-10 sm:py-14 lg:grid-cols-[1.05fr_1fr] lg:gap-12 lg:py-16">
+        <div>
+          <span class="chip" style="color: var(--brand); background: var(--brand-soft); border-color: rgba(79,70,229,.3)">
+            <span class="h-1.5 w-1.5 rounded-full" style="background: var(--brand)"></span>
+            Focus without the clutter
+          </span>
+
+          <h1 class="mt-5 text-[2.15rem] font-extrabold leading-[1.06] tracking-tight sm:text-5xl lg:text-[3.35rem]">
+            Your day, shaped into<br class="hidden sm:block" /> clear priorities.
+          </h1>
+
+          <p class="mt-4 max-w-lg text-[15px] leading-relaxed muted sm:text-base">
+            Plan tasks in seconds, block distractions, and watch your daily progress stack up in real time — with a workspace you can actually think in.
+          </p>
+
+          <div class="mt-7 flex flex-wrap items-center gap-3">
+            <button data-pop type="button" data-launch-app class="rounded-xl px-5 py-3 text-sm font-semibold text-white shadow-lg transition hover:brightness-110" style="background: linear-gradient(135deg, #4f46e5, #4338ca); box-shadow: 0 18px 34px -18px rgba(79,70,229,.7)">
+              Start Organizing
+            </button>
+            <a href="#demo" class="surface rounded-xl px-5 py-3 text-sm font-semibold transition hover:bg-[color:var(--brand-soft)]">Try 3D Demo</a>
+          </div>
+
+        </div>
+
+        <!-- 3D demo -->
+        <div id="demo" class="relative">
+          <div class="surface relative overflow-hidden rounded-3xl p-3" style="box-shadow: var(--shadow)">
+            <div class="flex items-center justify-between px-2 pb-2">
+              <div class="flex items-center gap-1.5" aria-hidden="true">
+                <span class="h-2 w-2 rounded-full" style="background:#f87171"></span>
+                <span class="h-2 w-2 rounded-full" style="background:#fbbf24"></span>
+                <span class="h-2 w-2 rounded-full" style="background:#34d399"></span>
+              </div>
+              <div class="flex items-center gap-2">
+                <span class="text-[10px] font-semibold uppercase tracking-wider muted">Today</span>
+                <span id="demo-hud" class="rounded-full px-2.5 py-1 text-[11px] font-bold" style="background: var(--brand-soft); color: var(--brand)" aria-live="polite">1/3 Done</span>
+              </div>
+            </div>
+
+            <div id="canvas-wrap" class="relative h-[330px] w-full sm:h-[420px] lg:h-[460px]">
+              <canvas id="scene-canvas" class="block h-full w-full"></canvas>
+              <div id="scene-fallback" class="absolute inset-0 hidden place-items-center p-6 text-center">
+                <p class="text-sm muted">This browser can’t start WebGL, so the 3D diorama is paused. The controls below still work.</p>
+              </div>
+              <p class="pointer-events-none absolute bottom-1 left-1/2 -translate-x-1/2 text-[10px] font-medium muted">Click a card to complete it · move your cursor to tilt</p>
+            </div>
+
+            <div class="flex flex-wrap items-center gap-2 px-2 pt-2" id="demo-chips">
+              <button type="button" class="chip" data-demo-card="0" aria-pressed="false">Morning triage</button>
+              <button type="button" class="chip" data-demo-card="1" aria-pressed="false">Deep work block</button>
+              <button type="button" class="chip" data-demo-card="2" aria-pressed="true">Daily review</button>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- bento -->
+      <section id="features" class="scroll-mt-28 py-8 sm:py-10">
+        <div class="mb-6 flex flex-wrap items-end justify-between gap-3">
+          <div>
+            <p class="text-[11px] font-bold uppercase tracking-widest" style="color: var(--brand)">Built for one clear day</p>
+            <h2 class="mt-1.5 text-2xl font-extrabold tracking-tight sm:text-3xl">Two guards against overwhelm</h2>
+          </div>
+          <p class="max-w-sm text-sm muted">Every feature exists to reduce the number of decisions between you and the next finished task.</p>
+        </div>
+
+        <div class="grid gap-4 md:grid-cols-2">
+          <article class="surface rounded-2xl p-5">
+            <div class="flex items-center justify-between">
+              <h3 class="text-sm font-bold">Time-Block Timeline</h3>
+              <span class="badge badge-low">calendar</span>
+            </div>
+            <p class="mt-2 text-sm leading-relaxed muted">Tasks carry a due time, so the day reads as a schedule rather than an endless list.</p>
+            <div class="mt-4 space-y-2" aria-hidden="true">
+              <div class="flex items-center gap-2 text-[10px] font-semibold muted"><span class="w-9">08:30</span><span class="h-7 flex-1 rounded-lg" style="width:52%; background: rgba(79,70,229,.22)"></span></div>
+              <div class="flex items-center gap-2 text-[10px] font-semibold muted"><span class="w-9">10:00</span><span class="h-7 rounded-lg" style="width:78%; background: rgba(79,70,229,.32)"></span></div>
+              <div class="flex items-center gap-2 text-[10px] font-semibold muted"><span class="w-9">14:00</span><span class="h-7 rounded-lg" style="width:44%; background: rgba(16,185,129,.28)"></span></div>
+              <div class="flex items-center gap-2 text-[10px] font-semibold muted"><span class="w-9">18:00</span><span class="h-7 rounded-lg" style="width:30%; background: rgba(16,185,129,.18)"></span></div>
+            </div>
+          </article>
+
+          <article class="surface rounded-2xl p-5">
+            <div class="flex items-center justify-between">
+              <h3 class="text-sm font-bold">Cmd+K Quick Capture</h3>
+              <span class="badge badge-high">shortcut</span>
+            </div>
+            <p class="mt-2 text-sm leading-relaxed muted">One keystroke from anywhere in the app jumps to the input. Type, press Enter, move on.</p>
+            <div class="mt-4 rounded-xl border hairline p-3" aria-hidden="true">
+              <div class="flex items-center gap-2">
+                <kbd class="rounded-md border hairline px-1.5 py-0.5 text-[10px] font-bold">⌘</kbd>
+                <kbd class="rounded-md border hairline px-1.5 py-0.5 text-[10px] font-bold">K</kbd>
+                <span class="ml-1 h-6 flex-1 rounded-md" style="background: rgba(100,116,139,.14)"></span>
+                <span class="rounded-md px-2 py-1 text-[10px] font-bold text-white" style="background:#4f46e5">Add</span>
+              </div>
+              <div class="mt-3 space-y-1.5">
+                <div class="h-2 w-3/4 rounded-full" style="background: rgba(100,116,139,.18)"></div>
+                <div class="h-2 w-1/2 rounded-full" style="background: rgba(100,116,139,.12)"></div>
+              </div>
+            </div>
+          </article>
+        </div>
+      </section>
+
+      <!-- workflow -->
+      <section id="workflow" class="scroll-mt-28 py-8 sm:py-12">
+        <h2 class="text-2xl font-extrabold tracking-tight sm:text-3xl">Three steps, repeated daily</h2>
+        <div class="mt-6 grid gap-4 sm:grid-cols-3">
+          <div class="surface rounded-2xl p-5">
+            <span class="text-[11px] font-bold uppercase tracking-widest" style="color: var(--brand)">01 · Capture</span>
+            <h3 class="mt-2 text-base font-bold">Get it out of your head</h3>
+            <p class="mt-1.5 text-sm leading-relaxed muted">Quick-add with a priority, a project and a time. Nothing is too small to write down.</p>
+          </div>
+          <div class="surface rounded-2xl p-5">
+            <span class="text-[11px] font-bold uppercase tracking-widest" style="color: var(--brand)">02 · Prioritize</span>
+            <h3 class="mt-2 text-base font-bold">Give it a time</h3>
+            <p class="mt-1.5 text-sm leading-relaxed muted">A priority and a due time turn a long list into a day you can actually work through.</p>
+          </div>
+          <div class="surface rounded-2xl p-5">
+            <span class="text-[11px] font-bold uppercase tracking-widest" style="color: var(--brand)">03 · Complete</span>
+            <h3 class="mt-2 text-base font-bold">Watch the ring fill</h3>
+            <p class="mt-1.5 text-sm leading-relaxed muted">Check it off and let the completion ring show the day moving.</p>
+          </div>
+        </div>
+      </section>
+
+      <footer class="mt-8 flex flex-wrap items-center justify-between gap-3 border-t hairline pt-6">
+        <p class="text-xs muted">StudyFlow · A local-first daily task manager. Your data stays in this browser.</p>
+        <button data-pop type="button" data-launch-app class="text-xs font-bold" style="color: var(--brand)">Open the app →</button>
+      </footer>
+    </main>
+  </div>
+
+  <!-- ===================================================== -->
+  <!-- VIEW 2 · APP                                          -->
+  <!-- ===================================================== -->
+  <div id="view-app" class="view relative z-10" hidden>
+    <div id="app-shell" class="flex h-[100dvh] w-full overflow-hidden bg-slate-100 text-slate-800 dark:bg-slate-900 dark:text-slate-200">
+      <div id="sidebar-overlay" class="fixed inset-0 z-30 hidden bg-slate-900/50 dark:bg-black/60 lg:hidden"></div>
+
+      <!-- sidebar -->
+      <aside id="sidebar" class="fixed inset-y-0 left-0 z-40 flex w-64 shrink-0 flex-col gap-5 overflow-y-auto border-r border-slate-200 bg-white p-5 dark:border-slate-700/70 dark:bg-slate-800 lg:static" aria-label="Workspace navigation">
+        <div class="flex items-center justify-between">
+          <a href="#landing" class="flex items-center gap-3 rounded-xl" aria-label="Back to landing page">
+            <span class="grid h-10 w-10 place-items-center rounded-2xl text-white" style="background: linear-gradient(135deg, #6366f1, #8b5cf6); box-shadow: 0 12px 26px -14px rgba(99,102,241,.95)">
+              <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 6.4C10.5 4.9 8.6 4.2 5.2 4.2v14c3.4 0 5.3.7 6.8 2.2 1.5-1.5 3.4-2.2 6.8-2.2v-14c-3.4 0-5.3.7-6.8 2.2z" /><path d="M12 6.4v14" /></svg>
+            </span>
+            <span class="text-xl font-extrabold tracking-tight text-slate-900 dark:text-white">StudyFlow</span>
+          </a>
+          <button data-pop type="button" id="sidebar-close" class="grid h-8 w-8 place-items-center rounded-xl text-slate-400 lg:hidden" aria-label="Close navigation">
+            <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18" /></svg>
+          </button>
+        </div>
+
+        <nav class="space-y-1.5" id="sidebar-nav" aria-label="Views">
+          <p class="mb-2 px-3 text-[11px] font-bold uppercase tracking-wider text-slate-400 dark:text-slate-500">Menu</p>
+          <button data-pop type="button" class="dash-nav-btn" data-view="dashboard">
+            <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="3" width="7" height="7" rx="1.5" /><rect x="14" y="3" width="7" height="7" rx="1.5" /><rect x="3" y="14" width="7" height="7" rx="1.5" /><rect x="14" y="14" width="7" height="7" rx="1.5" /></svg>
+            Dashboard
+          </button>
+          <button data-pop type="button" class="dash-nav-btn" data-view="tasks">
+            <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 6h11M9 12h11M9 18h11M4 6l1.4 1.4L8 4.8M4 12l1.4 1.4L8 10.8M4 18l1.4 1.4L8 16.8" /></svg>
+            My Tasks
+            <span class="ml-auto text-[11px] font-bold text-slate-400 dark:text-slate-500" data-count="tasks">0</span>
+          </button>
+          <button data-pop type="button" class="dash-nav-btn" data-view="completed">
+            <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9" /><path d="M8 12.4l2.6 2.6L16 9.4" /></svg>
+            Completed
+            <span class="ml-auto text-[11px] font-bold text-slate-400 dark:text-slate-500" data-count="completed">0</span>
+          </button>
+          <button data-pop type="button" class="dash-nav-btn" data-view="schedule">
+            <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="5" width="18" height="16" rx="2" /><path d="M8 3v4M16 3v4M3 11h18" /></svg>
+            Schedule
+          </button>
+          <button data-pop type="button" class="dash-nav-btn" data-view="settings">
+            <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="3" /><path d="M19.4 15a1.7 1.7 0 00.3 1.9l.1.1a2 2 0 11-2.8 2.8l-.1-.1a1.7 1.7 0 00-1.9-.3 1.7 1.7 0 00-1 1.5V21a2 2 0 11-4 0v-.1a1.7 1.7 0 00-1.1-1.5 1.7 1.7 0 00-1.9.3l-.1.1a2 2 0 11-2.8-2.8l.1-.1a1.7 1.7 0 00.3-1.9 1.7 1.7 0 00-1.5-1H3a2 2 0 110-4h.1A1.7 1.7 0 004.6 9a1.7 1.7 0 00-.3-1.9l-.1-.1a2 2 0 112.8-2.8l.1.1a1.7 1.7 0 001.9.3H9a1.7 1.7 0 001-1.5V3a2 2 0 114 0v.1a1.7 1.7 0 001 1.5 1.7 1.7 0 001.9-.3l.1-.1a2 2 0 112.8 2.8l-.1.1a1.7 1.7 0 00-.3 1.9V9a1.7 1.7 0 001.5 1H21a2 2 0 110 4h-.1a1.7 1.7 0 00-1.5 1z" /></svg>
+            Settings
+          </button>
+        </nav>
+
+        <div class="mt-auto rounded-3xl border border-indigo-100 bg-gradient-to-br from-indigo-50 via-purple-50 to-indigo-100/60 p-4 text-center dark:border-indigo-500/20 dark:from-indigo-500/10 dark:via-purple-500/10 dark:to-slate-800/60">
+          <div class="mb-1 text-2xl" aria-hidden="true">🔥</div>
+          <h4 class="text-sm font-bold text-slate-900 dark:text-white">Study Streak</h4>
+          <p id="streak-text" class="mb-3 mt-0.5 text-[11px] leading-snug text-slate-500 dark:text-slate-400">Complete a task today to keep your streak!</p>
+          <div id="streak-dots" class="flex justify-center gap-1"></div>
+        </div>
+      </aside>
+
+      <!-- main -->
+      <main class="flex min-w-0 flex-1 flex-col overflow-hidden">
+        <header class="z-20 flex h-16 shrink-0 items-center justify-between gap-3 border-b border-slate-200 bg-white px-4 dark:border-slate-700/70 dark:bg-slate-800 sm:h-20 sm:px-8">
+          <div class="flex min-w-0 items-center gap-3">
+            <button data-pop type="button" id="sidebar-toggle" class="grid h-9 w-9 shrink-0 place-items-center rounded-xl text-slate-600 dark:text-slate-300 lg:hidden" aria-label="Toggle navigation" aria-expanded="false">
+              <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M4 7h16M4 12h16M4 17h16" /></svg>
+            </button>
+            <div class="relative min-w-0 flex-1 sm:w-72 sm:flex-none">
+              <span class="pointer-events-none absolute left-3.5 top-1/2 -translate-y-1/2 text-slate-400 dark:text-slate-500">
+                <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><circle cx="11" cy="11" r="7" /><path d="M20 20l-3.5-3.5" /></svg>
+              </span>
+              <label for="search-input" class="sr-only">Search tasks</label>
+              <input id="search-input" type="text" placeholder="Search tasks..." class="w-full rounded-2xl border border-transparent bg-slate-100/80 py-2.5 pl-10 pr-4 text-xs font-semibold text-slate-800 placeholder-slate-400 transition focus:border-indigo-300 focus:bg-white focus:outline-none focus:ring-2 focus:ring-indigo-500/30 dark:bg-slate-700/60 dark:text-slate-200 dark:placeholder-slate-500 dark:focus:border-indigo-500/40 dark:focus:bg-slate-700" />
+            </div>
+          </div>
+
+          <div class="flex items-center gap-2 sm:gap-3">
+            <button type="button" id="install-btn" data-install data-install-header class="flex items-center gap-1.5 rounded-2xl bg-indigo-50 px-2.5 py-2.5 text-xs font-bold text-indigo-600 transition hover:bg-indigo-100 active:scale-95 dark:bg-indigo-500/15 dark:text-indigo-300 dark:hover:bg-indigo-500/25 sm:px-3.5" aria-label="Download StudyFlow app" title="Download StudyFlow for offline use">
+              <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3v11M7.5 10.5L12 15l4.5-4.5" /><path d="M4 20h16" /></svg>
+              <span class="hidden sm:inline">Download app</span>
+            </button>
+
+            <button data-pop type="button" data-theme-toggle class="grid h-10 w-10 place-items-center rounded-2xl bg-slate-100 text-slate-600 transition hover:bg-slate-200 dark:bg-slate-700 dark:text-slate-300 dark:hover:bg-slate-600" aria-label="Toggle color theme" title="Toggle light or dark mode">
+              <svg class="theme-icon-sun" viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><circle cx="12" cy="12" r="4" /><path d="M12 2v2M12 20v2M2 12h2M20 12h2M5 5l1.5 1.5M17.5 17.5L19 19M19 5l-1.5 1.5M6.5 17.5L5 19" /></svg>
+              <svg class="theme-icon-moon" viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 12.8A8.5 8.5 0 1111.2 3a6.6 6.6 0 009.8 9.8z" /></svg>
+            </button>
+
+            <button data-pop type="button" id="add-task-btn" class="flex items-center gap-1.5 rounded-2xl px-3 py-2.5 text-xs font-bold text-white transition active:scale-95 sm:px-4" style="background: linear-gradient(135deg, #4f46e5, #6366f1); box-shadow: 0 12px 26px -14px rgba(79,70,229,.85)">
+              <svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" aria-hidden="true"><path d="M12 5v14M5 12h14" /></svg>
+              <span class="hidden sm:inline">Add Task</span>
+            </button>
+
+            <button data-pop type="button" id="share-btn" class="hidden h-10 w-10 place-items-center rounded-2xl bg-slate-100 text-slate-600 transition hover:bg-slate-200 dark:bg-slate-700 dark:text-slate-300 dark:hover:bg-slate-600 sm:grid" aria-label="Share StudyFlow" title="Copy link">
+              <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="18" cy="5" r="3" /><circle cx="6" cy="12" r="3" /><circle cx="18" cy="19" r="3" /><path d="M8.6 10.5l6.8-4M8.6 13.5l6.8 4" /></svg>
+            </button>
+
+            <div class="relative hidden sm:block">
+              <button data-pop type="button" id="bell-btn" class="relative hidden h-10 w-10 place-items-center rounded-2xl bg-slate-100 text-slate-600 transition hover:bg-slate-200 dark:bg-slate-700 dark:text-slate-300 dark:hover:bg-slate-600 sm:grid" aria-label="Notifications" aria-expanded="false">
+                <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M18 8a6 6 0 10-12 0c0 7-3 8-3 8h18s-3-1-3-8M13.7 20a2 2 0 01-3.4 0" /></svg>
+                <span id="bell-dot" class="absolute right-2 top-2 hidden h-2 w-2 rounded-full bg-rose-500 ring-2 ring-white dark:ring-slate-800"></span>
+              </button>
+              <div id="notif-panel" class="hidden absolute right-0 z-50 mt-3 w-72 max-w-[calc(100vw-2rem)] rounded-2xl border border-slate-200 bg-white p-4 shadow-xl dark:border-slate-700 dark:bg-slate-800">
+                <p class="text-xs font-extrabold text-slate-900 dark:text-white">Due today</p>
+                <ul id="notif-list" class="mt-2 space-y-1.5 text-xs text-slate-500 dark:text-slate-400"></ul>
+              </div>
+            </div>
+
+            <button data-pop type="button" id="profile-btn" class="flex items-center gap-2.5 rounded-2xl p-1 pr-2 transition hover:bg-slate-50 dark:hover:bg-slate-700/60" title="Open settings">
+              <span id="avatar-initial" class="grid h-9 w-9 place-items-center rounded-2xl text-sm font-extrabold text-white" style="background: linear-gradient(135deg, #6366f1, #8b5cf6)">S</span>
+              <span class="hidden text-left lg:block">
+                <span id="header-user-name" class="block text-xs font-bold leading-tight text-slate-900 dark:text-white">Student</span>
+                <span class="block text-[10px] font-semibold text-slate-400 dark:text-slate-500">Keep studying!</span>
+              </span>
+            </button>
+          </div>
+        </header>
+
+        <div id="app-scroll" class="flex-1 space-y-6 overflow-y-auto p-4 sm:space-y-8 sm:p-8">
+
+          <!-- ===== DASHBOARD ===== -->
+          <section id="view-dashboard" class="space-y-6 sm:space-y-8">
+            <!-- first-visit opt-in for task reminders -->
+            <div id="reminder-banner" class="hidden rounded-3xl border border-indigo-200/70 bg-indigo-50/70 p-4 dark:border-indigo-500/25 dark:bg-indigo-500/10 sm:p-5">
+              <div class="flex items-start gap-3">
+                <span class="grid h-10 w-10 shrink-0 place-items-center rounded-2xl bg-white text-indigo-600 dark:bg-slate-800 dark:text-indigo-300">
+                  <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M18 8a6 6 0 10-12 0c0 7-3 8-3 8h18s-3-1-3-8M13.7 20a2 2 0 01-3.4 0" /></svg>
+                </span>
+                <div class="min-w-0 flex-1">
+                  <p class="text-sm font-bold text-slate-900 dark:text-white">Turn on task reminders</p>
+                  <p class="mt-0.5 text-xs leading-relaxed text-slate-600 dark:text-slate-300">Get a desktop notification and a soft chime when a task is due. Keep this tab or the installed app open so the reminder can fire.</p>
+                  <div class="mt-3 flex flex-wrap gap-2">
+                    <button type="button" id="reminder-enable" class="rounded-xl bg-indigo-600 px-4 py-2 text-xs font-bold text-white transition hover:bg-indigo-700 active:scale-95">Turn on reminders</button>
+                    <button type="button" id="reminder-dismiss" class="rounded-xl border border-slate-300 px-4 py-2 text-xs font-bold text-slate-600 transition hover:bg-white dark:border-slate-600 dark:text-slate-200 dark:hover:bg-slate-700/60">Not now</button>
+                  </div>
+                </div>
+              </div>
+            </div>
+
+            <div class="grid grid-cols-1 gap-4 sm:gap-6 lg:grid-cols-3">
+              <div class="dash-hero relative flex min-h-[190px] flex-col justify-between overflow-hidden rounded-3xl p-6 text-white sm:p-7 lg:col-span-2">
+                <div class="relative z-10">
+                  <span id="welcome-date" class="rounded-full bg-white/20 px-3 py-1 text-[11px] font-bold uppercase tracking-wider text-indigo-50">Today</span>
+                  <h2 id="welcome-title" class="mb-1 mt-3 text-xl font-extrabold sm:text-2xl">Ready to study? Let's go! 🎯</h2>
+                  <p class="max-w-sm text-xs text-indigo-100/90">Track your study tasks, manage assignments, and crush your academic goals one task at a time.</p>
+                </div>
+                <div class="relative z-10 mt-5 flex flex-wrap items-center gap-4">
+                  <button type="button" id="new-task-hero" class="rounded-2xl bg-white px-5 py-2.5 text-xs font-bold text-indigo-600 shadow-md transition hover:bg-indigo-50 active:scale-95">+ New Study Task</button>
+                  <span class="text-xs font-medium text-indigo-100"><strong id="pending-count" class="text-white">0</strong> tasks remaining</span>
+                </div>
+              </div>
+
+              <div class="flex items-center justify-between rounded-3xl border border-slate-200 bg-white p-6 dark:border-slate-700/80 dark:bg-slate-800">
+                <div class="space-y-1">
+                  <span class="text-xs font-bold uppercase tracking-wider text-slate-400 dark:text-slate-500">Completion</span>
+                  <h3 id="progress-percent" class="text-3xl font-extrabold text-slate-900 dark:text-white">0%</h3>
+                  <p class="text-xs font-medium text-slate-500 dark:text-slate-400">Overall progress</p>
+                  <div class="flex items-center gap-2 pt-2 text-xs font-bold text-indigo-600 dark:text-indigo-400">
+                    <span><span id="completed-stat">0</span>/<span id="total-stat">0</span> Done</span>
+                    <svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 17l6-6 4 4 6-7" /><path d="M15 8h5v5" /></svg>
+                  </div>
+                </div>
+                <div class="relative flex h-24 w-24 shrink-0 items-center justify-center">
+                  <svg class="h-full w-full -rotate-90" viewBox="0 0 36 36" aria-hidden="true">
+                    <path class="text-slate-100 dark:text-slate-700" stroke-width="3.5" stroke="currentColor" fill="none" d="M18 2.0845 a 15.9155 15.9155 0 0 1 0 31.831 a 15.9155 15.9155 0 0 1 0 -31.831" />
+                    <path id="completion-ring" class="text-indigo-600 transition-all duration-700 dark:text-indigo-400" stroke-linecap="round" stroke-width="3.5" stroke-dasharray="0 100" stroke="currentColor" fill="none" d="M18 2.0845 a 15.9155 15.9155 0 0 1 0 31.831 a 15.9155 15.9155 0 0 1 0 -31.831" />
+                  </svg>
+                  <span class="absolute text-slate-900 dark:text-white" aria-hidden="true">
+                    <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M12 6.4C10.5 4.9 8.6 4.2 5.2 4.2v14c3.4 0 5.3.7 6.8 2.2 1.5-1.5 3.4-2.2 6.8-2.2v-14c-3.4 0-5.3.7-6.8 2.2z" /><path d="M12 6.4v14" /></svg>
+                  </span>
+                </div>
+              </div>
+            </div>
+
+            <div class="grid grid-cols-2 gap-3 sm:gap-4 lg:grid-cols-4">
+              <div class="rounded-2xl border border-slate-200 bg-white p-4 dark:border-slate-700/80 dark:bg-slate-800">
+                <div class="mb-2 grid h-9 w-9 place-items-center rounded-xl bg-blue-50 text-blue-600 dark:bg-blue-500/15 dark:text-blue-400">
+                  <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M9 6h11M9 12h11M9 18h11M4 6l1.4 1.4L8 4.8M4 12l1.4 1.4L8 10.8M4 18l1.4 1.4L8 16.8" /></svg>
+                </div>
+                <p id="stat-total" class="text-2xl font-extrabold text-slate-900 dark:text-white">0</p>
+                <p class="mt-0.5 text-[11px] font-semibold text-slate-400 dark:text-slate-500">Total Tasks</p>
+              </div>
+              <div class="rounded-2xl border border-slate-200 bg-white p-4 dark:border-slate-700/80 dark:bg-slate-800">
+                <div class="mb-2 grid h-9 w-9 place-items-center rounded-xl bg-amber-50 text-amber-600 dark:bg-amber-500/15 dark:text-amber-400">
+                  <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><circle cx="12" cy="12" r="9" /><path d="M12 7v5l3 2" /></svg>
+                </div>
+                <p id="stat-pending" class="text-2xl font-extrabold text-slate-900 dark:text-white">0</p>
+                <p class="mt-0.5 text-[11px] font-semibold text-slate-400 dark:text-slate-500">Pending</p>
+              </div>
+              <div class="rounded-2xl border border-slate-200 bg-white p-4 dark:border-slate-700/80 dark:bg-slate-800">
+                <div class="mb-2 grid h-9 w-9 place-items-center rounded-xl bg-emerald-50 text-emerald-600 dark:bg-emerald-500/15 dark:text-emerald-400">
+                  <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 12.5l4.5 4.5L20 6.8" /><path d="M14 6.8h6v6" /></svg>
+                </div>
+                <p id="stat-completed" class="text-2xl font-extrabold text-slate-900 dark:text-white">0</p>
+                <p class="mt-0.5 text-[11px] font-semibold text-slate-400 dark:text-slate-500">Completed</p>
+              </div>
+              <div class="rounded-2xl border border-slate-200 bg-white p-4 dark:border-slate-700/80 dark:bg-slate-800">
+                <div class="mb-2 flex items-center justify-between">
+                  <div class="grid h-9 w-9 place-items-center rounded-xl bg-rose-50 text-rose-600 dark:bg-rose-500/15 dark:text-rose-400">
+                    <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 4l9 16H3z" /><path d="M12 10v4M12 17.2v.1" /></svg>
+                  </div>
+                  <span class="h-2 w-2 rounded-full bg-rose-500" aria-hidden="true"></span>
+                </div>
+                <p id="stat-urgent" class="text-2xl font-extrabold text-slate-900 dark:text-white">0</p>
+                <p class="mt-0.5 text-[11px] font-semibold text-slate-400 dark:text-slate-500">Urgent</p>
+              </div>
+            </div>
+
+            <div class="space-y-4">
+              <div class="flex items-center justify-between">
+                <h3 class="text-base font-extrabold tracking-tight text-slate-900 dark:text-white">📊 Subject Progress</h3>
+              </div>
+              <div id="category-cards" class="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3"></div>
+            </div>
+
+            <div class="space-y-4">
+              <div class="flex flex-wrap items-center justify-between gap-3">
+                <h3 class="text-base font-extrabold tracking-tight text-slate-900 dark:text-white">Today's Study Tasks</h3>
+                <div class="flex items-center gap-1 rounded-xl bg-slate-100 p-1 dark:bg-slate-700/70" id="dash-filters" role="tablist" aria-label="Filter today's tasks">
+                  <button type="button" data-dash-filter="all" class="rounded-lg px-3 py-1.5 text-xs font-bold transition" role="tab">All</button>
+                  <button type="button" data-dash-filter="pending" class="rounded-lg px-3 py-1.5 text-xs font-bold transition" role="tab">Pending</button>
+                  <button type="button" data-dash-filter="done" class="rounded-lg px-3 py-1.5 text-xs font-bold transition" role="tab">Done</button>
+                </div>
+              </div>
+              <ul id="dash-task-list" class="space-y-3"></ul>
+              <div id="dash-empty" class="hidden rounded-3xl border border-dashed border-slate-300 bg-white/60 p-8 text-center dark:border-slate-700 dark:bg-slate-800/40">
+                <p class="text-sm font-bold text-slate-900 dark:text-white">Nothing scheduled for today</p>
+                <p class="mt-1 text-xs text-slate-500 dark:text-slate-400">Add a study task and it will show up here.</p>
+                <button type="button" id="empty-add" class="mt-4 rounded-xl bg-indigo-600 px-4 py-2 text-xs font-bold text-white transition hover:bg-indigo-700">Add a task</button>
+              </div>
+            </div>
+          </section>
+
+          <!-- ===== MY TASKS ===== -->
+          <section id="view-tasks" class="hidden space-y-6">
+            <div>
+              <h2 class="text-xl font-extrabold tracking-tight text-slate-900 dark:text-white">My Tasks</h2>
+              <p class="mt-1 text-xs text-slate-500 dark:text-slate-400">Everything on your list, newest first.</p>
+            </div>
+
+            <form id="quick-add-form" class="rounded-3xl border border-slate-200 bg-white p-3 dark:border-slate-700/80 dark:bg-slate-800" autocomplete="off">
+              <div class="flex flex-wrap items-center gap-2">
+                <label for="qa-input" class="sr-only">New task title</label>
+                <input id="qa-input" name="title" type="text" placeholder="Add a task…" class="min-w-0 flex-1 rounded-xl bg-transparent px-2 py-2 text-sm font-semibold outline-none placeholder:text-slate-400 dark:placeholder:text-slate-500" />
+                <label for="qa-priority" class="sr-only">Priority</label>
+                <select id="qa-priority" name="priority" class="rounded-xl bg-slate-100 px-2.5 py-2 text-xs font-semibold text-slate-700 outline-none dark:bg-slate-700/70 dark:text-slate-200">
+                  <option value="high">High</option>
+                  <option value="medium" selected>Medium</option>
+                  <option value="low">Low</option>
+                </select>
+                <label for="qa-project" class="sr-only">Subject</label>
+                <select id="qa-project" name="project" class="rounded-xl bg-slate-100 px-2.5 py-2 text-xs font-semibold text-slate-700 outline-none dark:bg-slate-700/70 dark:text-slate-200"></select>
+                <label for="qa-time" class="sr-only">Due time</label>
+                <input id="qa-time" name="time" type="time" class="rounded-xl bg-slate-100 px-2.5 py-2 text-xs font-semibold text-slate-700 outline-none dark:bg-slate-700/70 dark:text-slate-200" aria-label="Due time" />
+                <label for="qa-date" class="sr-only">Due date</label>
+                <input id="qa-date" name="date" type="date" class="rounded-xl bg-slate-100 px-2.5 py-2 text-xs font-semibold text-slate-700 outline-none dark:bg-slate-700/70 dark:text-slate-200" aria-label="Due date" />
+                <button type="submit" class="rounded-xl bg-indigo-600 px-4 py-2 text-xs font-bold text-white transition hover:bg-indigo-700">Add</button>
+              </div>
+            </form>
+
+            <ul id="all-task-list" class="space-y-3"></ul>
+            <div id="all-empty" class="hidden rounded-3xl border border-dashed border-slate-300 p-8 text-center dark:border-slate-700">
+              <p class="text-sm font-bold text-slate-900 dark:text-white">No tasks yet</p>
+              <p class="mt-1 text-xs text-slate-500 dark:text-slate-400">Use the field above to add your first one.</p>
+            </div>
+          </section>
+
+          <!-- ===== COMPLETED ===== -->
+          <section id="view-completed" class="hidden space-y-6">
+            <div>
+              <h2 class="text-xl font-extrabold tracking-tight text-slate-900 dark:text-white">Completed</h2>
+              <p class="mt-1 text-xs text-slate-500 dark:text-slate-400">Everything you have finished so far.</p>
+            </div>
+            <ul id="completed-list" class="space-y-3"></ul>
+            <div id="completed-empty" class="hidden rounded-3xl border border-dashed border-slate-300 p-8 text-center dark:border-slate-700">
+              <p class="text-sm font-bold text-slate-900 dark:text-white">Nothing completed yet</p>
+              <p class="mt-1 text-xs text-slate-500 dark:text-slate-400">Tick a task and it will land here.</p>
+            </div>
+          </section>
+
+          <!-- ===== SCHEDULE ===== -->
+          <section id="view-schedule" class="hidden space-y-6">
+            <div>
+              <h2 class="text-xl font-extrabold tracking-tight text-slate-900 dark:text-white">Schedule</h2>
+              <p class="mt-1 text-xs text-slate-500 dark:text-slate-400">Tasks grouped by the day they are due.</p>
+            </div>
+            <div id="schedule-list" class="space-y-6"></div>
+            <div id="schedule-empty" class="hidden rounded-3xl border border-dashed border-slate-300 p-8 text-center dark:border-slate-700">
+              <p class="text-sm font-bold text-slate-900 dark:text-white">Nothing scheduled</p>
+              <p class="mt-1 text-xs text-slate-500 dark:text-slate-400">Give a task a due date to place it on the calendar.</p>
+            </div>
+          </section>
+
+          <!-- ===== SETTINGS ===== -->
+          <section id="view-settings" class="hidden">
+            <div class="max-w-2xl rounded-3xl border border-slate-200 bg-white p-6 dark:border-slate-700/80 dark:bg-slate-800 sm:p-8">
+              <h2 class="mb-6 flex items-center gap-2 text-lg font-extrabold text-slate-900 dark:text-white">
+                <span class="text-indigo-500" aria-hidden="true">
+                  <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="3" /><path d="M19.4 15a1.7 1.7 0 00.3 1.9l.1.1a2 2 0 11-2.8 2.8l-.1-.1a1.7 1.7 0 00-1.9-.3 1.7 1.7 0 00-1 1.5V21a2 2 0 11-4 0v-.1a1.7 1.7 0 00-1.1-1.5 1.7 1.7 0 00-1.9.3l-.1.1a2 2 0 11-2.8-2.8l.1-.1a1.7 1.7 0 00.3-1.9 1.7 1.7 0 00-1.5-1H3a2 2 0 110-4h.1A1.7 1.7 0 004.6 9a1.7 1.7 0 00-.3-1.9l-.1-.1a2 2 0 112.8-2.8l.1.1a1.7 1.7 0 001.9.3H9a1.7 1.7 0 001-1.5V3a2 2 0 114 0v.1a1.7 1.7 0 001 1.5 1.7 1.7 0 001.9-.3l.1-.1a2 2 0 112.8 2.8l-.1.1a1.7 1.7 0 00-.3 1.9V9a1.7 1.7 0 001.5 1H21a2 2 0 110 4h-.1a1.7 1.7 0 00-1.5 1z" /></svg>
+                </span>
+                Settings
+              </h2>
+
+              <div class="space-y-5">
+                <div>
+                  <label for="profile-name" class="block text-[11px] font-bold uppercase tracking-wider text-slate-400 dark:text-slate-500">Your name</label>
+                  <input id="profile-name" type="text" placeholder="Student" class="mt-1.5 w-full rounded-xl border border-slate-200 bg-slate-50 px-3 py-2.5 text-sm font-semibold text-slate-800 outline-none focus:border-indigo-400 focus:ring-2 focus:ring-indigo-500/20 dark:border-slate-700 dark:bg-slate-900/60 dark:text-slate-100" />
+                  <p class="mt-1 text-[11px] text-slate-500 dark:text-slate-400">Used for the greeting and the avatar initial.</p>
+                </div>
+
+                <div>
+                  <p class="text-[11px] font-bold uppercase tracking-wider text-slate-400 dark:text-slate-500">Appearance</p>
+                  <div class="mt-2 flex gap-2">
+                    <button type="button" id="theme-light" class="flex-1 rounded-xl border border-slate-200 px-3 py-2.5 text-xs font-bold text-slate-700 transition hover:border-indigo-300 dark:border-slate-700 dark:text-slate-200">Light</button>
+                    <button type="button" id="theme-dark" class="flex-1 rounded-xl border border-slate-200 px-3 py-2.5 text-xs font-bold text-slate-700 transition hover:border-indigo-300 dark:border-slate-700 dark:text-slate-200">Dark</button>
+                  </div>
+                </div>
+
+                <div class="border-t border-slate-200 pt-5 dark:border-slate-700">
+                  <div class="flex items-start justify-between gap-4">
+                    <div>
+                      <p class="text-[11px] font-bold uppercase tracking-wider text-slate-400 dark:text-slate-500">Reminders</p>
+                      <p class="mt-1 text-sm font-bold text-slate-900 dark:text-white">Notify me when a task is due</p>
+                      <p id="reminder-status" class="mt-0.5 text-[11px] leading-relaxed text-slate-500 dark:text-slate-400">Desktop notification and a chime at the task's time.</p>
+                    </div>
+                    <button type="button" id="reminder-toggle" role="switch" aria-checked="false" class="reminder-switch mt-1" aria-label="Enable task reminders"><span></span></button>
+                  </div>
+                  <button type="button" id="reminder-test" class="mt-3 rounded-xl border border-slate-200 px-4 py-2 text-xs font-bold text-slate-700 transition hover:border-indigo-300 dark:border-slate-700 dark:text-slate-200">Send a test reminder</button>
+                </div>
+
+                <div class="border-t border-slate-200 pt-5 dark:border-slate-700">
+                  <p class="text-[11px] font-bold uppercase tracking-wider text-slate-400 dark:text-slate-500">App</p>
+                  <p class="mt-1 text-sm font-bold text-slate-900 dark:text-white">Download StudyFlow</p>
+                  <p data-install-status class="mt-0.5 text-[11px] leading-relaxed text-slate-500 dark:text-slate-400">Add StudyFlow to your desktop or home screen and use it without internet.</p>
+                  <button type="button" data-install class="mt-3 rounded-xl border border-slate-200 px-4 py-2 text-xs font-bold text-slate-700 transition hover:border-indigo-300 dark:border-slate-700 dark:text-slate-200">Download the app</button>
+                </div>
+
+                <div class="border-t border-slate-200 pt-5 dark:border-slate-700">
+                  <p class="text-[11px] font-bold uppercase tracking-wider text-slate-400 dark:text-slate-500">Data</p>
+                  <p class="mt-1 text-[11px] text-slate-500 dark:text-slate-400">Tasks are saved in this browser. Clearing them cannot be undone.</p>
+                  <button type="button" id="reset-data" class="mt-3 rounded-xl border border-rose-200 px-4 py-2 text-xs font-bold text-rose-600 transition hover:bg-rose-50 dark:border-rose-500/40 dark:text-rose-400 dark:hover:bg-rose-500/10">Delete all tasks</button>
+                </div>
+              </div>
+            </div>
+          </section>
+        </div>
+      </main>
+    </div>
+
+    <!-- new task modal -->
+    <div id="task-modal" class="fixed inset-0 z-[70] items-center justify-center bg-slate-900/50 p-4 dark:bg-black/60" style="display:none" role="dialog" aria-modal="true" aria-labelledby="task-modal-title">
+      <div class="w-full max-w-lg rounded-3xl border border-slate-200 bg-white p-5 shadow-2xl dark:border-slate-700 dark:bg-slate-800 sm:p-6">
+        <div class="flex items-start justify-between gap-3">
+          <div>
+            <h2 id="task-modal-title" class="text-lg font-extrabold text-slate-900 dark:text-white">New study task</h2>
+            <p class="mt-0.5 text-xs text-slate-500 dark:text-slate-400">Give it a title, a subject and a time.</p>
+          </div>
+          <button type="button" id="task-modal-close" class="grid h-9 w-9 place-items-center rounded-xl text-slate-400 transition hover:bg-slate-100 dark:hover:bg-slate-700" aria-label="Close">
+            <svg viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18" /></svg>
+          </button>
+        </div>
+
+        <form id="task-modal-form" class="mt-5 space-y-3" autocomplete="off">
+          <div>
+            <label for="tm-title" class="block text-[11px] font-bold uppercase tracking-wider text-slate-400 dark:text-slate-500">Task</label>
+            <input id="tm-title" name="title" type="text" required placeholder="e.g. Finish the reading response" class="mt-1 w-full rounded-xl border border-slate-200 bg-slate-50 px-3 py-2.5 text-sm font-semibold text-slate-800 outline-none focus:border-indigo-400 focus:ring-2 focus:ring-indigo-500/20 dark:border-slate-700 dark:bg-slate-900/60 dark:text-slate-100" />
+          </div>
+          <div class="grid grid-cols-2 gap-3">
+            <div>
+              <label for="tm-project" class="block text-[11px] font-bold uppercase tracking-wider text-slate-400 dark:text-slate-500">Subject</label>
+              <select id="tm-project" name="project" class="mt-1 w-full rounded-xl border border-slate-200 bg-slate-50 px-2.5 py-2.5 text-xs font-semibold text-slate-700 outline-none dark:border-slate-700 dark:bg-slate-900/60 dark:text-slate-200"></select>
+            </div>
+            <div>
+              <label for="tm-priority" class="block text-[11px] font-bold uppercase tracking-wider text-slate-400 dark:text-slate-500">Priority</label>
+              <select id="tm-priority" name="priority" class="mt-1 w-full rounded-xl border border-slate-200 bg-slate-50 px-2.5 py-2.5 text-xs font-semibold text-slate-700 outline-none dark:border-slate-700 dark:bg-slate-900/60 dark:text-slate-200">
+                <option value="high">High</option>
+                <option value="medium" selected>Medium</option>
+                <option value="low">Low</option>
+              </select>
+            </div>
+          </div>
+          <div class="grid grid-cols-2 gap-3">
+            <div>
+              <label for="tm-date" class="block text-[11px] font-bold uppercase tracking-wider text-slate-400 dark:text-slate-500">Date</label>
+              <input id="tm-date" name="date" type="date" class="mt-1 w-full rounded-xl border border-slate-200 bg-slate-50 px-2.5 py-2.5 text-xs font-semibold text-slate-700 outline-none dark:border-slate-700 dark:bg-slate-900/60 dark:text-slate-200" />
+            </div>
+            <div>
+              <label for="tm-time" class="block text-[11px] font-bold uppercase tracking-wider text-slate-400 dark:text-slate-500">Time</label>
+              <input id="tm-time" name="time" type="time" class="mt-1 w-full rounded-xl border border-slate-200 bg-slate-50 px-2.5 py-2.5 text-xs font-semibold text-slate-700 outline-none dark:border-slate-700 dark:bg-slate-900/60 dark:text-slate-200" />
+            </div>
+          </div>
+          <div>
+            <label for="tm-notes" class="block text-[11px] font-bold uppercase tracking-wider text-slate-400 dark:text-slate-500">Notes</label>
+            <textarea id="tm-notes" name="notes" rows="2" placeholder="Optional" class="mt-1 w-full resize-y rounded-xl border border-slate-200 bg-slate-50 px-3 py-2.5 text-xs leading-relaxed text-slate-700 outline-none dark:border-slate-700 dark:bg-slate-900/60 dark:text-slate-200"></textarea>
+          </div>
+          <div class="flex gap-2 pt-1">
+            <button type="button" id="task-modal-cancel" class="flex-1 rounded-xl border border-slate-200 px-4 py-2.5 text-sm font-bold text-slate-600 transition hover:bg-slate-50 dark:border-slate-700 dark:text-slate-300 dark:hover:bg-slate-700/60">Cancel</button>
+            <button type="submit" class="flex-1 rounded-xl bg-indigo-600 px-4 py-2.5 text-sm font-bold text-white transition hover:bg-indigo-700">Add task</button>
+          </div>
+        </form>
+      </div>
+    </div>
+
+    <!-- drawer -->
+    <div id="drawer-backdrop" class="fixed inset-0 z-40 hidden bg-slate-900/40 dark:bg-black/60"></div>
+    <aside id="drawer" class="fixed right-0 top-0 z-50 h-[100dvh] w-full max-w-md translate-x-full" aria-label="Task details" aria-hidden="true">
+      <div class="flex h-full flex-col border-l border-slate-200 bg-white dark:border-slate-700 dark:bg-slate-800">
+        <header class="flex h-16 shrink-0 items-center justify-between border-b border-slate-200 px-4 dark:border-slate-700">
+          <p class="text-[11px] font-bold uppercase tracking-widest text-slate-400 dark:text-slate-500">Task details</p>
+          <div class="flex items-center gap-1.5">
+            <button type="button" id="drawer-complete" class="rounded-lg bg-indigo-50 px-2.5 py-1.5 text-xs font-bold text-indigo-600 dark:bg-indigo-500/15 dark:text-indigo-300">Complete</button>
+            <button type="button" id="drawer-close" class="grid h-8 w-8 place-items-center rounded-lg border border-slate-200 text-slate-500 dark:border-slate-700 dark:text-slate-300" aria-label="Close task details">
+              <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18" /></svg>
+            </button>
+          </div>
+        </header>
+        <div id="drawer-content" class="flex-1 overflow-y-auto p-4"></div>
+      </div>
+    </aside>
+  </div>
+
+  <div id="toast-root" class="pointer-events-none fixed bottom-4 right-4 z-[80] flex w-[min(22rem,calc(100vw-2rem))] flex-col gap-2" aria-live="polite"></div>
+
+  <script type="module">
+    import * as THREE from 'three'
+
+    /* =====================================================================
+       0 · small utilities
+       ===================================================================== */
+    const $ = (sel, root = document) => root.querySelector(sel)
+    const $$ = (sel, root = document) => Array.from(root.querySelectorAll(sel))
+    const reduceMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches
+    const clamp = (v, min, max) => Math.min(max, Math.max(min, v))
+    const uid = () => Math.random().toString(36).slice(2, 9)
+
+    const isoLocal = (d = new Date()) =>
+      `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`
+    const shiftDay = (iso, delta) => {
+      const [y, m, d] = iso.split('-').map(Number)
+      const dt = new Date(y, m - 1, d + delta)
+      return isoLocal(dt)
+    }
+    const TODAY = isoLocal()
+    const TOMORROW = shiftDay(TODAY, 1)
+    const prettyDate = (iso) => {
+      if (iso === TODAY) return 'Today'
+      if (iso === TOMORROW) return 'Tomorrow'
+      const [y, m, d] = iso.split('-').map(Number)
+      return new Date(y, m - 1, d).toLocaleDateString(undefined, { month: 'short', day: 'numeric' })
+    }
+
+    const ICONS = {
+      sun: '<circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M2 12h2M20 12h2M5 5l1.5 1.5M17.5 17.5L19 19M19 5l-1.5 1.5M6.5 17.5L5 19"/>',
+      calendar: '<rect x="3" y="5" width="18" height="16" rx="2"/><path d="M8 3v4M16 3v4M3 11h18"/>',
+      'check-circle': '<circle cx="12" cy="12" r="9"/><path d="M8 12.5l2.5 2.5L16 9.5"/>',
+      timer: '<circle cx="12" cy="13" r="8"/><path d="M12 9v4l2.5 1.5M9 2h6"/>',
+      star: '<path d="M12 3.6l2.6 5.3 5.9.9-4.2 4.1 1 5.8-5.3-2.8-5.3 2.8 1-5.8L3.5 9.8l5.9-.9z"/>',
+      check: '<path d="M4 12.5l5 5L20 6.5"/>',
+      pencil: '<path d="M4 20h4l10-10-4-4L4 16zM14 6l4 4"/>',
+      trash: '<path d="M4 7h16M9 7V4h6v3M6 7l1 13h10l1-13"/>',
+      up: '<path d="M12 19V5M6 11l6-6 6 6"/>',
+      down: '<path d="M12 5v14M6 13l6 6 6-6"/>',
+      plus: '<path d="M12 5v14M5 12h14"/>',
+      dot: '<circle cx="12" cy="12" r="5"/>',
+    }
+    const icon = (name, size = 16) =>
+      `<svg viewBox="0 0 24 24" width="${size}" height="${size}" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${ICONS[name] || ''}</svg>`
+
+    /* =====================================================================
+       1 · theme
+       ===================================================================== */
+    const THEME_KEY = 'studyflow_studio_theme'
+    let isDark = false
+
+    function storedTheme() {
+      try {
+        const v = localStorage.getItem(THEME_KEY)
+        return v === 'dark' || v === 'light' ? v : null
+      } catch {
+        return null
+      }
+    }
+
+    function applyTheme(dark, { persist = true } = {}) {
+      isDark = dark
+      document.documentElement.classList.toggle('dark', dark)
+      document.documentElement.style.colorScheme = dark ? 'dark' : 'light'
+      if (persist) {
+        try { localStorage.setItem(THEME_KEY, dark ? 'dark' : 'light') } catch {}
+      }
+      applySceneTheme(dark)
+    }
+
+    function toggleTheme(event) {
+      const next = !isDark
+      const target = event && event.currentTarget
+      const rect = target ? target.getBoundingClientRect() : { left: innerWidth / 2, top: innerHeight / 2 }
+      const x = rect.left + rect.width / 2
+      const y = rect.top + rect.height / 2
+
+      if (reduceMotion) { applyTheme(next); return }
+
+      const ripple = document.createElement('div')
+      ripple.className = 'theme-ripple'
+      ripple.style.left = `${x}px`
+      ripple.style.top = `${y}px`
+      ripple.style.background = next ? '#09090b' : '#f8fafc'
+      document.body.appendChild(ripple)
+
+      requestAnimationFrame(() => requestAnimationFrame(() => ripple.classList.add('open')))
+      window.setTimeout(() => applyTheme(next), 300)
+      window.setTimeout(() => ripple.classList.add('fade'), 420)
+      window.setTimeout(() => ripple.remove(), 760)
+    }
+
+    /* =====================================================================
+       2 · data
+       ===================================================================== */
+    const STORE_KEY = 'studyflow_studio_v1'
+    const PROJECTS = {
+      Personal: '#6366f1',
+      Work: '#10b981',
+      Study: '#f59e0b',
+      Health: '#ec4899',
+    }
+    const PRIORITIES = {
+      high: { label: 'High', cls: 'badge-high' },
+      medium: { label: 'Medium', cls: 'badge-medium' },
+      low: { label: 'Low', cls: 'badge-low' },
+    }
+
+    const makeTask = (patch = {}) => ({
+      id: uid(),
+      title: '',
+      priority: 'medium',
+      project: 'Personal',
+      time: '',
+      due: TODAY,
+      completed: false,
+      pinned: false,
+      notes: '',
+      subtasks: [],
+      ...patch,
+    })
+
+    // New visitors start with an empty board — no sample tasks are seeded.
+    function loadTasks() {
+      try {
+        const raw = localStorage.getItem(STORE_KEY)
+        if (!raw) return []
+        const parsed = JSON.parse(raw)
+        if (!parsed || !Array.isArray(parsed.tasks)) return []
+        return parsed.tasks.map((t) => ({ ...makeTask(), ...t }))
+      } catch {
+        return []
+      }
+    }
+
+    let tasks = loadTasks()
+
+    function saveTasks() {
+      try { localStorage.setItem(STORE_KEY, JSON.stringify({ tasks })) } catch {}
+    }
+
+    /* ---------- reminders ---------- */
+    const REMIND_KEY = 'studyflow_studio_reminders'
+    const REMINDED_KEY = 'studyflow_studio_reminded'
+
+    let reminders = (() => {
+      try {
+        const parsed = JSON.parse(localStorage.getItem(REMIND_KEY) || '{}') || {}
+        return { enabled: !!parsed.enabled, prompted: !!parsed.prompted }
+      } catch {
+        return { enabled: false, prompted: false }
+      }
+    })()
+
+    function saveReminders() {
+      try { localStorage.setItem(REMIND_KEY, JSON.stringify(reminders)) } catch {}
+    }
+
+    const remindedKeys = (() => {
+      try {
+        const parsed = JSON.parse(localStorage.getItem(REMINDED_KEY) || '[]')
+        return new Set(Array.isArray(parsed) ? parsed : [])
+      } catch {
+        return new Set()
+      }
+    })()
+
+    function saveReminded() {
+      try {
+        localStorage.setItem(REMINDED_KEY, JSON.stringify(Array.from(remindedKeys).slice(-300)))
+      } catch {}
+    }
+
+    const remindersSupported = () => 'Notification' in window
+    const reminderPermission = () => (remindersSupported() ? Notification.permission : 'unsupported')
+
+    function syncReminderUI() {
+      const supported = remindersSupported()
+      const permission = reminderPermission()
+      const on = supported && permission === 'granted' && reminders.enabled
+
+      const banner = $('#reminder-banner')
+      if (banner) {
+        const show = supported && permission !== 'denied' && !reminders.enabled && !reminders.prompted
+        banner.classList.toggle('hidden', !show)
+      }
+
+      const toggle = $('#reminder-toggle')
+      if (toggle) {
+        toggle.setAttribute('aria-checked', String(on))
+        toggle.disabled = !supported
+      }
+
+      const status = $('#reminder-status')
+      if (status) {
+        status.textContent = !supported
+          ? 'This browser cannot show desktop notifications.'
+          : permission === 'denied'
+            ? 'Notifications are blocked for this site. Allow them in your browser settings.'
+            : on
+              ? 'On — a notification and chime will fire at each task time.'
+              : 'Desktop notification and a chime at the task time.'
+      }
+
+      const test = $('#reminder-test')
+      if (test) test.disabled = !supported
+    }
+
+    async function requestReminders() {
+      if (!remindersSupported()) {
+        toast('This browser does not support notifications')
+        return false
+      }
+      let permission = Notification.permission
+      if (permission === 'default') {
+        try { permission = await Notification.requestPermission() } catch { permission = Notification.permission }
+      }
+      reminders.prompted = true
+      if (permission !== 'granted') {
+        reminders.enabled = false
+        saveReminders()
+        syncReminderUI()
+        toast('Allow notifications in your browser to turn reminders on')
+        return false
+      }
+      reminders.enabled = true
+      saveReminders()
+      syncReminderUI()
+      return true
+    }
+
+    async function enableReminders() {
+      const ok = await requestReminders()
+      if (ok) {
+        chime()
+        toast('Reminders on — we will notify you when a task is due')
+      }
+    }
+
+    function disableReminders() {
+      reminders.enabled = false
+      saveReminders()
+      syncReminderUI()
+      toast('Reminders paused')
+    }
+
+    async function showReminder(title, body, tag) {
+      if (!remindersSupported() || Notification.permission !== 'granted') return false
+      const options = { body, tag, icon: `${location.origin}/icons/icon-192.svg` }
+      try {
+        const registration = navigator.serviceWorker ? await navigator.serviceWorker.getRegistration() : null
+        if (registration && registration.showNotification) {
+          await registration.showNotification(title, options)
+          return true
+        }
+      } catch {}
+      try { new Notification(title, options); return true } catch {}
+      return false
+    }
+
+    function checkDueReminders() {
+      if (!reminders.enabled || !remindersSupported() || Notification.permission !== 'granted') return
+      const now = new Date()
+      const today = isoLocal(now)
+      let fired = false
+      tasks.forEach((task) => {
+        if (task.completed || !task.time || task.due !== today) return
+        const [hours, minutes] = task.time.split(':').map(Number)
+        if (!Number.isFinite(hours) || !Number.isFinite(minutes)) return
+        const dueAt = new Date(now.getFullYear(), now.getMonth(), now.getDate(), hours, minutes)
+        const lateBy = now.getTime() - dueAt.getTime()
+        // still remind if a background tab was throttled or the app was just reopened
+        if (lateBy < 0 || lateBy > 30 * 60 * 1000) return
+        const key = `${task.id}@${today}T${task.time}`
+        if (remindedKeys.has(key)) return
+        remindedKeys.add(key)
+        fired = true
+        chime()
+        toast(`“${task.title}” is due now`)
+        showReminder('StudyFlow ⏰', `${task.title} is due now${task.project ? ` · ${task.project}` : ''}`, key)
+      })
+      if (fired) saveReminded()
+    }
+
+    async function sendTestReminder() {
+      if (!remindersSupported()) {
+        toast('This browser does not support notifications')
+        return
+      }
+      if (!reminders.enabled || Notification.permission !== 'granted') {
+        const ok = await requestReminders()
+        if (!ok) return
+      }
+      chime()
+      const sent = await showReminder('StudyFlow ⏰', 'Reminders are working — this is a test notification.', 'studyflow-reminder-test')
+      toast(sent ? 'Test reminder sent' : 'Could not send — check your browser notification settings')
+    }
+
+    const taskById = (id) => tasks.find((t) => t.id === id) || null
+
+    const state = {
+      view: 'dashboard',
+      dashFilter: 'all',
+      search: '',
+      selectedId: null,
+      sidebarOpen: false,
+    }
+
+    const timer = { total: 25 * 60, left: 25 * 60, running: false, interval: null, taskId: null }
+
+    /* =====================================================================
+       3 · toasts + sound
+       ===================================================================== */
+    function toast(message) {
+      const root = $('#toast-root')
+      const el = document.createElement('div')
+      el.className = 'toast pointer-events-auto surface rounded-xl px-4 py-2.5 text-sm font-medium shadow-lg'
+      el.style.boxShadow = 'var(--shadow)'
+      el.textContent = message
+      root.appendChild(el)
+      window.setTimeout(() => {
+        el.classList.add('out')
+        window.setTimeout(() => el.remove(), 320)
+      }, 2600)
+    }
+
+    let audioCtx = null
+    function chime() {
+      try {
+        audioCtx = audioCtx || new (window.AudioContext || window.webkitAudioContext)()
+        const now = audioCtx.currentTime
+        ;[880, 1180].forEach((freq, i) => {
+          const osc = audioCtx.createOscillator()
+          const gain = audioCtx.createGain()
+          osc.type = 'sine'
+          osc.frequency.value = freq
+          gain.gain.setValueAtTime(0.0001, now + i * 0.16)
+          gain.gain.exponentialRampToValueAtTime(0.14, now + i * 0.16 + 0.02)
+          gain.gain.exponentialRampToValueAtTime(0.0001, now + i * 0.16 + 0.4)
+          osc.connect(gain).connect(audioCtx.destination)
+          osc.start(now + i * 0.16)
+          osc.stop(now + i * 0.16 + 0.45)
+        })
+      } catch {}
+    }
+
+    /* =====================================================================
+       4 · three.js diorama
+       ===================================================================== */
+    const canvasEl = $('#scene-canvas')
+    const wrapEl = $('#canvas-wrap')
+    const hudEl = $('#demo-hud')
+    const demoChips = $$('[data-demo-card]')
+
+    const scene3d = {
+      ready: false,
+      renderer: null,
+      scene: null,
+      camera: null,
+      stage: null,
+      clock: null,
+      raf: 0,
+      cards: [],
+      hitMeshes: [],
+      mats: {},
+      lights: {},
+      pointer: { x: 0, y: 0 },
+      tilt: { x: 0, y: 0 },
+      hovered: -1,
+      cursorLight: null,
+      shadowMat: null,
+      running: false,
+    }
+
+    const raycaster = new THREE.Raycaster()
+    const pointerNDC = new THREE.Vector2()
+
+    function roundedBoxGeometry(width, height, depth, radius) {
+      const shape = new THREE.Shape()
+      const w = width / 2
+      const h = height / 2
+      const r = Math.min(radius, w, h)
+
+      shape.moveTo(-w + r, -h)
+      shape.lineTo(w - r, -h)
+      shape.quadraticCurveTo(w, -h, w, -h + r)
+      shape.lineTo(w, h - r)
+      shape.quadraticCurveTo(w, h, w - r, h)
+      shape.lineTo(-w + r, h)
+      shape.quadraticCurveTo(-w, h, -w, h - r)
+      shape.lineTo(-w, -h + r)
+      shape.quadraticCurveTo(-w, -h, -w + r, -h)
+
+      const geometry = new THREE.ExtrudeGeometry(shape, {
+        depth,
+        bevelEnabled: true,
+        bevelThickness: 0.015,
+        bevelSize: 0.015,
+        bevelSegments: 2,
+        curveSegments: 6,
+      })
+      geometry.center()
+      return geometry
+    }
+
+    const CARD_TITLES = ['Morning triage', 'Deep work block', 'Daily review']
+
+    function buildCard(index) {
+      const group = new THREE.Group()
+      const baseY = 0.95 - index * 1.05
+
+      const ringMat = new THREE.MeshStandardMaterial({
+        color: 0x4f46e5,
+        emissive: new THREE.Color(0x4f46e5),
+        emissiveIntensity: 0,
+        roughness: 0.35,
+        metalness: 0.15,
+      })
+      const ring = new THREE.Mesh(roundedBoxGeometry(2.62, 0.98, 0.06, 0.16), ringMat)
+      ring.position.z = -0.07
+      group.add(ring)
+
+      const faceMat = new THREE.MeshPhysicalMaterial({
+        color: 0xffffff,
+        roughness: 0.42,
+        metalness: 0,
+        clearcoat: 0.7,
+        clearcoatRoughness: 0.3,
+      })
+      const face = new THREE.Mesh(roundedBoxGeometry(2.5, 0.86, 0.13, 0.14), faceMat)
+      group.add(face)
+
+      const lineMat = new THREE.MeshStandardMaterial({ color: 0x334155, roughness: 0.6 })
+      const lineWide = new THREE.Mesh(roundedBoxGeometry(1.18, 0.085, 0.02, 0.042), lineMat)
+      lineWide.position.set(-0.5, 0.13, 0.085)
+      group.add(lineWide)
+
+      const lineNarrowMat = new THREE.MeshStandardMaterial({ color: 0x94a3b8, roughness: 0.7 })
+      const lineNarrow = new THREE.Mesh(roundedBoxGeometry(0.72, 0.065, 0.02, 0.032), lineNarrowMat)
+      lineNarrow.position.set(-0.73, -0.11, 0.085)
+      group.add(lineNarrow)
+
+      const checkGroup = new THREE.Group()
+      const checkMat = new THREE.MeshStandardMaterial({ color: 0x10b981, roughness: 0.35, metalness: 0.1 })
+      const checkA = new THREE.Mesh(roundedBoxGeometry(0.075, 0.26, 0.05, 0.035), checkMat)
+      checkA.position.set(-0.055, -0.02, 0)
+      checkA.rotation.z = -0.8
+      const checkB = new THREE.Mesh(roundedBoxGeometry(0.075, 0.5, 0.05, 0.035), checkMat)
+      checkB.position.set(0.09, 0.03, 0)
+      checkB.rotation.z = 0.7
+      checkGroup.add(checkA, checkB)
+      checkGroup.position.set(0.88, 0, 0.1)
+      checkGroup.scale.setScalar(0.001)
+      group.add(checkGroup)
+
+      // expanding ripple shown for a beat when the card is completed
+      const flashMat = new THREE.MeshBasicMaterial({
+        color: 0x10b981,
+        transparent: true,
+        opacity: 0,
+        side: THREE.DoubleSide,
+        depthWrite: false,
+      })
+      const flashMesh = new THREE.Mesh(new THREE.RingGeometry(0.42, 0.5, 48), flashMat)
+      flashMesh.position.set(0, 0, 0.18)
+      flashMesh.visible = false
+      group.add(flashMesh)
+
+      const hit = new THREE.Mesh(
+        new THREE.PlaneGeometry(2.8, 1.1),
+        new THREE.MeshBasicMaterial({ visible: false }),
+      )
+      hit.position.z = 0.22
+      hit.userData.cardIndex = index
+      group.add(hit)
+
+      group.position.set(-0.1, baseY, 0.32 + index * 0.03)
+      group.traverse((o) => { o.userData.cardIndex = index })
+
+      scene3d.scene.add(group)
+      scene3d.cards.push({
+        group,
+        ring,
+        ringMat,
+        faceMat,
+        lineMat,
+        lineNarrowMat,
+        checkGroup,
+        checkMat,
+        flashMesh,
+        flashMat,
+        baseY,
+        baseZ: 0.32 + index * 0.03,
+        hover: 0,
+        pop: 0,
+        flash: 0,
+        done: index === 2,
+        checkScale: index === 2 ? 1 : 0.001,
+      })
+      scene3d.hitMeshes.push(hit)
+    }
+
+    function sceneResize() {
+      if (!scene3d.ready || !wrapEl) return
+      const w = wrapEl.clientWidth
+      const h = wrapEl.clientHeight
+      if (!w || !h) return
+      scene3d.renderer.setSize(w, h, false)
+      scene3d.camera.aspect = w / h
+      scene3d.camera.updateProjectionMatrix()
+    }
+
+    function initScene() {
+      if (scene3d.ready) return true
+      let gl = null
+      try {
+        const probe = document.createElement('canvas')
+        gl = probe.getContext('webgl2') || probe.getContext('webgl')
+      } catch {
+        gl = null
+      }
+      if (!gl) {
+        const fallback = $('#scene-fallback')
+        fallback.classList.remove('hidden')
+        fallback.classList.add('grid')
+        canvasEl.style.display = 'none'
+        return false
+      }
+
+      const renderer = new THREE.WebGLRenderer({ canvas: canvasEl, alpha: true, antialias: true, powerPreference: 'high-performance' })
+      renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2))
+      renderer.setClearAlpha(0)
+      renderer.toneMapping = THREE.ACESFilmicToneMapping
+      renderer.toneMappingExposure = 1.06
+
+      const scene = new THREE.Scene()
+      const camera = new THREE.PerspectiveCamera(38, 1, 0.1, 60)
+      camera.position.set(0, 0.1, 7.2)
+
+      const stage = new THREE.Group()
+      scene.add(stage)
+
+      // glass board
+      const boardMat = new THREE.MeshPhysicalMaterial({
+        color: 0xffffff,
+        roughness: 0.16,
+        metalness: 0,
+        transparent: true,
+        opacity: 0.5,
+        transmission: 0.4,
+        thickness: 0.6,
+        ior: 1.4,
+        clearcoat: 1,
+        clearcoatRoughness: 0.18,
+      })
+      const board = new THREE.Mesh(roundedBoxGeometry(5.5, 3.4, 0.2, 0.3), boardMat)
+      board.position.set(0, 0, -0.24)
+      stage.add(board)
+
+      const backMat = new THREE.MeshBasicMaterial({ color: 0xffffff, transparent: true, opacity: 0.34 })
+      const back = new THREE.Mesh(new THREE.PlaneGeometry(5.2, 3.1), backMat)
+      back.position.set(0, 0, -0.36)
+      stage.add(back)
+
+      // contact shadow
+      const shadowCanvas = document.createElement('canvas')
+      shadowCanvas.width = shadowCanvas.height = 256
+      const ctx = shadowCanvas.getContext('2d')
+      const grad = ctx.createRadialGradient(128, 128, 12, 128, 128, 128)
+      grad.addColorStop(0, 'rgba(15, 23, 42, 0.42)')
+      grad.addColorStop(0.6, 'rgba(15, 23, 42, 0.16)')
+      grad.addColorStop(1, 'rgba(15, 23, 42, 0)')
+      ctx.fillStyle = grad
+      ctx.fillRect(0, 0, 256, 256)
+      const shadowTex = new THREE.CanvasTexture(shadowCanvas)
+      const shadowMat = new THREE.MeshBasicMaterial({ map: shadowTex, transparent: true, depthWrite: false })
+      const shadowPlane = new THREE.Mesh(new THREE.PlaneGeometry(7.4, 5.4), shadowMat)
+      shadowPlane.position.set(0, -0.35, -1.5)
+      stage.add(shadowPlane)
+
+      // lights
+      const key = new THREE.DirectionalLight(0xffffff, 1.7)
+      key.position.set(4.5, 6, 6)
+      const rim = new THREE.PointLight(0x4f46e5, 45, 24)
+      rim.position.set(-4.2, 1.8, 3.4)
+      const fill = new THREE.PointLight(0x10b981, 26, 24)
+      fill.position.set(3.6, -2.6, 2.4)
+      const ambient = new THREE.AmbientLight(0xffffff, 0.85)
+      // a small light that chases the cursor across the glass board
+      const cursorLight = new THREE.PointLight(0xffffff, 10, 22)
+      cursorLight.position.set(0, 0, 3.4)
+      scene.add(key, rim, fill, ambient, cursorLight)
+
+      scene3d.renderer = renderer
+      scene3d.scene = scene
+      scene3d.camera = camera
+      scene3d.stage = stage
+      scene3d.clock = new THREE.Clock()
+      scene3d.mats = { board: boardMat, back: backMat, shadow: shadowMat }
+      scene3d.lights = { key, rim, fill, ambient }
+      scene3d.cursorLight = cursorLight
+      scene3d.shadowMat = shadowMat
+      scene3d.ready = true
+
+      ;[0, 1, 2].forEach(buildCard)
+
+      const resizeObserver = new ResizeObserver(sceneResize)
+      resizeObserver.observe(wrapEl)
+      sceneResize()
+
+      canvasEl.addEventListener('pointerdown', (event) => {
+        const rect = canvasEl.getBoundingClientRect()
+        pointerNDC.x = ((event.clientX - rect.left) / rect.width) * 2 - 1
+        pointerNDC.y = -((event.clientY - rect.top) / rect.height) * 2 + 1
+        raycaster.setFromCamera(pointerNDC, scene3d.camera)
+        const hits = raycaster.intersectObjects(scene3d.hitMeshes, false)
+        if (hits.length) {
+          const index = hits[0].object.userData.cardIndex
+          const card = scene3d.cards[index]
+          if (card) card.pop = Math.max(card.pop, 0.55)
+          toggleDemoCard(index)
+        }
+      })
+
+      canvasEl.addEventListener('pointermove', (event) => {
+        const rect = canvasEl.getBoundingClientRect()
+        pointerNDC.x = ((event.clientX - rect.left) / rect.width) * 2 - 1
+        pointerNDC.y = -((event.clientY - rect.top) / rect.height) * 2 + 1
+        raycaster.setFromCamera(pointerNDC, scene3d.camera)
+        const hits = raycaster.intersectObjects(scene3d.hitMeshes, false)
+        scene3d.hovered = hits.length ? hits[0].object.userData.cardIndex : -1
+        canvasEl.style.cursor = hits.length ? 'pointer' : 'default'
+      })
+
+      canvasEl.addEventListener('pointerleave', () => {
+        scene3d.hovered = -1
+        canvasEl.style.cursor = 'default'
+      })
+
+      applySceneTheme(isDark)
+      return true
+    }
+
+    function applySceneTheme(dark) {
+      if (!scene3d.ready) return
+      const t = dark
+        ? {
+            key: 0xbcc7ff,
+            keyIntensity: 0.95,
+            rim: 0x6366f1,
+            rimIntensity: 48,
+            fill: 0x22d3ee,
+            fillIntensity: 26,
+            ambient: 0x334155,
+            ambientIntensity: 1.1,
+            boardColor: 0x1f2937,
+            boardOpacity: 0.42,
+            boardRoughness: 0.22,
+            backOpacity: 0.16,
+            faceColor: 0x18181b,
+            faceRoughness: 0.32,
+            lineColor: 0xe2e8f0,
+            lineMuted: 0x94a3b8,
+            shadowOpacity: 0.5,
+          }
+        : {
+            key: 0xffffff,
+            keyIntensity: 1.7,
+            rim: 0x4f46e5,
+            rimIntensity: 42,
+            fill: 0x10b981,
+            fillIntensity: 24,
+            ambient: 0xffffff,
+            ambientIntensity: 0.9,
+            boardColor: 0xffffff,
+            boardOpacity: 0.5,
+            boardRoughness: 0.16,
+            backOpacity: 0.34,
+            faceColor: 0xffffff,
+            faceRoughness: 0.42,
+            lineColor: 0x334155,
+            lineMuted: 0x94a3b8,
+            shadowOpacity: 0.9,
+          }
+
+      scene3d.targets = t
+      scene3d.lights.key.intensity = t.keyIntensity
+      scene3d.lights.rim.intensity = t.rimIntensity
+      scene3d.lights.fill.intensity = t.fillIntensity
+      scene3d.lights.ambient.intensity = t.ambientIntensity
+      if (scene3d.cursorLight) {
+        scene3d.cursorLight.intensity = dark ? 14 : 9
+        scene3d.cursorLight.color.setHex(dark ? 0x93c5fd : 0xffffff)
+      }
+      scene3d.lights.key.color.setHex(t.key)
+      scene3d.lights.rim.color.setHex(t.rim)
+      scene3d.lights.fill.color.setHex(t.fill)
+      scene3d.lights.ambient.color.setHex(t.ambient)
+
+      if (scene3d.mats.board) {
+        scene3d.mats.board.color.setHex(t.boardColor)
+        scene3d.mats.board.opacity = t.boardOpacity
+        scene3d.mats.board.roughness = t.boardRoughness
+      }
+      if (scene3d.mats.back) scene3d.mats.back.opacity = t.backOpacity
+      if (scene3d.mats.shadow) scene3d.mats.shadow.opacity = t.shadowOpacity
+
+      scene3d.cards.forEach((card) => {
+        card.faceMat.color.setHex(t.faceColor)
+        card.faceMat.roughness = t.faceRoughness
+        card.lineMat.color.setHex(t.lineColor)
+        card.lineNarrowMat.color.setHex(t.lineMuted)
+      })
+    }
+
+    function toggleDemoCard(index) {
+      const card = scene3d.cards[index]
+      if (!card) return
+      card.done = !card.done
+      card.checkScale = card.done ? 0.2 : 1
+      if (card.done) {
+        card.ringMat.color.set(0x10b981)
+        card.ringMat.emissive = new THREE.Color(0x064e3b)
+        card.ringMat.emissiveIntensity = 0.4
+      } else {
+        card.ringMat.color.set(0x4f46e5)
+        card.ringMat.emissive = new THREE.Color(0x4f46e5)
+        card.ringMat.emissiveIntensity = 0
+      }
+      // pop: a short overshoot plus an expanding ring when it lands
+      card.pop = 1
+      card.flash = 1
+      card.flashMat.color.set(card.done ? 0x10b981 : 0x4f46e5)
+      syncDemoHud()
+    }
+
+    function syncDemoHud() {
+      if (!scene3d.ready) return
+      const done = scene3d.cards.filter((c) => c.done).length
+      if (hudEl) hudEl.textContent = `${done}/3 Done`
+      demoChips.forEach((chip) => {
+        const index = Number(chip.dataset.demoCard)
+        const card = scene3d.cards[index]
+        const isDone = card ? card.done : index === 2
+        chip.setAttribute('aria-pressed', String(isDone))
+        chip.style.opacity = isDone ? '0.75' : '1'
+        const label = CARD_TITLES[index]
+        chip.textContent = isDone ? `${label} ✓` : label
+      })
+    }
+
+    // the glass board needs an extra render pass, so hold the canvas still
+    // while the page moves instead of competing with the scroller for frames
+    let lastScrollAt = 0
+    window.addEventListener('scroll', () => { lastScrollAt = performance.now() }, { passive: true, capture: true })
+
+    function sceneLoop() {
+      if (!scene3d.ready) return
+      scene3d.raf = requestAnimationFrame(sceneLoop)
+      const dt = Math.min(scene3d.clock.getDelta(), 0.05)
+      const time = scene3d.clock.elapsedTime
+
+      // Keep a reduced but visible tilt when the OS asks for less motion.
+      const targetTiltY = scene3d.pointer.x * (reduceMotion ? 0.08 : 0.22)
+      const targetTiltX = -scene3d.pointer.y * (reduceMotion ? 0.05 : 0.14)
+      scene3d.tilt.y += (targetTiltY - scene3d.tilt.y) * Math.min(1, dt * 3.2)
+      scene3d.tilt.x += (targetTiltX - scene3d.tilt.x) * Math.min(1, dt * 3.2)
+      scene3d.stage.rotation.y = scene3d.tilt.y
+      scene3d.stage.rotation.x = scene3d.tilt.x
+      scene3d.stage.position.y = reduceMotion ? 0 : Math.sin(time * 0.6) * 0.04
+
+      if (scene3d.cursorLight) {
+        const targetX = scene3d.pointer.x * 4.2
+        const targetY = -scene3d.pointer.y * 2.6
+        scene3d.cursorLight.position.x += (targetX - scene3d.cursorLight.position.x) * Math.min(1, dt * 7)
+        scene3d.cursorLight.position.y += (targetY - scene3d.cursorLight.position.y) * Math.min(1, dt * 7)
+      }
+
+      scene3d.cards.forEach((card, i) => {
+        const hoverTarget = scene3d.hovered === i ? 1 : 0
+        card.hover += (hoverTarget - card.hover) * Math.min(1, dt * 10)
+        card.pop += (0 - card.pop) * Math.min(1, dt * 5.5)
+        card.flash += (0 - card.flash) * Math.min(1, dt * 3.4)
+
+        card.group.position.z = card.baseZ + card.hover * (reduceMotion ? 0.07 : 0.16) + card.pop * (reduceMotion ? 0.05 : 0.14)
+        if (!reduceMotion) {
+          card.group.position.y = card.baseY + Math.sin(time * 1.15 + i * 1.2) * 0.055 + card.hover * 0.05
+          const tiltX = -scene3d.pointer.y * 0.06 * card.hover
+          const tiltY = scene3d.pointer.x * 0.09 * card.hover
+          card.group.rotation.x += (tiltX - card.group.rotation.x) * Math.min(1, dt * 7)
+          card.group.rotation.y += (tiltY - card.group.rotation.y) * Math.min(1, dt * 7)
+          card.group.rotation.z = Math.sin(time * 0.8 + i) * 0.012 + Math.sin(time * 22) * card.pop * 0.04
+        }
+        card.group.scale.setScalar(1 + card.hover * (reduceMotion ? 0.012 : 0.035) + card.pop * (reduceMotion ? 0.04 : 0.12))
+
+        card.checkScale += ((card.done ? 1 : 0.001) - card.checkScale) * Math.min(1, dt * 9)
+        card.checkGroup.scale.setScalar(Math.max(0.001, card.checkScale))
+        card.checkGroup.rotation.z = reduceMotion ? 0 : Math.sin(time * 2 + i) * 0.05
+
+        if (!card.done) card.ringMat.emissiveIntensity = card.hover * 0.45
+        if (card.flash > 0.01) {
+          card.flashMesh.visible = true
+          card.flashMesh.scale.setScalar(1 + (1 - card.flash) * 2.6)
+          card.flashMat.opacity = card.flash * 0.55
+        } else {
+          card.flashMesh.visible = false
+        }
+      })
+
+      const moving = performance.now() - lastScrollAt < 120
+      if (!moving && !document.hidden) scene3d.renderer.render(scene3d.scene, scene3d.camera)
+    }
+
+    function sceneStart() {
+      if (!scene3d.ready || scene3d.running) return
+      scene3d.running = true
+      scene3d.clock.getDelta()
+      sceneLoop()
+    }
+
+    function sceneStop() {
+      scene3d.running = false
+      cancelAnimationFrame(scene3d.raf)
+    }
+
+    window.addEventListener('pointermove', (event) => {
+      scene3d.pointer.x = (event.clientX / window.innerWidth) * 2 - 1
+      scene3d.pointer.y = (event.clientY / window.innerHeight) * 2 - 1
+    })
+
+    demoChips.forEach((chip) => {
+      chip.addEventListener('click', () => toggleDemoCard(Number(chip.dataset.demoCard)))
+    })
+
+    /* =====================================================================
+       5 · views / routing
+       ===================================================================== */
+    const landingView = $('#view-landing')
+    const appView = $('#view-app')
+
+    function showView(name, { updateHash = true } = {}) {
+      const isApp = name === 'app'
+      landingView.hidden = isApp
+      appView.hidden = !isApp
+      document.body.classList.toggle('app-mode', isApp)
+
+      if (updateHash) {
+        const next = `#${isApp ? 'app' : 'landing'}`
+        if (window.location.hash !== next) history.replaceState(null, '', next)
+      }
+
+      if (isApp) {
+        sceneStop()
+        renderAll({ animateList: true })
+        document.title = 'StudyFlow — Dashboard'
+      } else {
+        sceneStart()
+        document.title = 'StudyFlow — Your day, shaped into clear priorities'
+        window.scrollTo({ top: 0, behavior: 'auto' })
+      }
+
+      const el = isApp ? appView : landingView
+      el.classList.remove('view-enter')
+      void el.offsetWidth
+      el.classList.add('view-enter')
+    }
+
+    $$('[data-launch-app]').forEach((btn) =>
+      btn.addEventListener('click', () => showView('app')),
+    )
+
+    window.addEventListener('hashchange', () => {
+      const hash = window.location.hash
+      if (hash === '#app') showView('app', { updateHash: false })
+      else if (hash === '#landing') showView('landing', { updateHash: false })
+      // #features / #workflow / #demo are plain in-page anchors — leave them to the browser.
+    })
+
+    /* =====================================================================
+       6 · dashboard rendering
+       ===================================================================== */
+    const els = {
+      appScroll: $('#app-scroll'),
+      sidebar: $('#sidebar'),
+      sidebarOverlay: $('#sidebar-overlay'),
+      sidebarToggle: $('#sidebar-toggle'),
+      sidebarClose: $('#sidebar-close'),
+      search: $('#search-input'),
+      addTask: $('#add-task-btn'),
+      heroAdd: $('#new-task-hero'),
+      emptyAdd: $('#empty-add'),
+      share: $('#share-btn'),
+      bell: $('#bell-btn'),
+      bellDot: $('#bell-dot'),
+      notifPanel: $('#notif-panel'),
+      notifList: $('#notif-list'),
+      avatar: $('#avatar-initial'),
+      userName: $('#header-user-name'),
+      profileBtn: $('#profile-btn'),
+      welcomeDate: $('#welcome-date'),
+      welcomeTitle: $('#welcome-title'),
+      pendingCount: $('#pending-count'),
+      progressPercent: $('#progress-percent'),
+      completionRing: $('#completion-ring'),
+      completedStat: $('#completed-stat'),
+      totalStat: $('#total-stat'),
+      statTotal: $('#stat-total'),
+      statPending: $('#stat-pending'),
+      statCompleted: $('#stat-completed'),
+      statUrgent: $('#stat-urgent'),
+      categories: $('#category-cards'),
+      dashFilters: $('#dash-filters'),
+      dashList: $('#dash-task-list'),
+      dashEmpty: $('#dash-empty'),
+      allList: $('#all-task-list'),
+      allEmpty: $('#all-empty'),
+      completedList: $('#completed-list'),
+      completedEmpty: $('#completed-empty'),
+      scheduleList: $('#schedule-list'),
+      scheduleEmpty: $('#schedule-empty'),
+      qaForm: $('#quick-add-form'),
+      qaInput: $('#qa-input'),
+      qaPriority: $('#qa-priority'),
+      qaProject: $('#qa-project'),
+      qaTime: $('#qa-time'),
+      qaDate: $('#qa-date'),
+      profileName: $('#profile-name'),
+      streakText: $('#streak-text'),
+      streakDots: $('#streak-dots'),
+      modal: $('#task-modal'),
+      modalForm: $('#task-modal-form'),
+      tmTitle: $('#tm-title'),
+      tmProject: $('#tm-project'),
+      tmPriority: $('#tm-priority'),
+      tmDate: $('#tm-date'),
+      tmTime: $('#tm-time'),
+      tmNotes: $('#tm-notes'),
+      drawer: $('#drawer'),
+      drawerBackdrop: $('#drawer-backdrop'),
+      drawerContent: $('#drawer-content'),
+    }
+
+    const NAME_KEY = 'studyflow_studio_profile'
+
+    function storedName() {
+      try { return (localStorage.getItem(NAME_KEY) || '').trim() } catch { return '' }
+    }
+
+    function saveName(name) {
+      try { localStorage.setItem(NAME_KEY, name) } catch {}
+    }
+
+    const displayName = () => storedName() || 'Student'
+    const greetingName = () => storedName()
+
+    const PRIORITY_DOTS = { high: '#f43f5e', medium: '#f59e0b', low: '#10b981' }
+
+    const VIEW_TITLES = {
+      dashboard: 'StudyFlow — Dashboard',
+      tasks: 'StudyFlow — My Tasks',
+      completed: 'StudyFlow — Completed',
+      schedule: 'StudyFlow — Schedule',
+      settings: 'StudyFlow — Settings',
+    }
+
+    const visibleTasks = (list) => {
+      const query = state.search.trim().toLowerCase()
+      if (!query) return list
+      return list.filter((t) => `${t.title} ${t.project} ${t.notes}`.toLowerCase().includes(query))
+    }
+
+    const todayPending = () => tasks.filter((t) => t.due <= TODAY && !t.completed)
+    const overdueCount = () => tasks.filter((t) => t.due < TODAY && !t.completed).length
+
+    function escapeHtml(str) {
+      return String(str).replace(/[&<>"']/g, (ch) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[ch]))
+    }
+
+    function taskCard(task) {
+      const priority = PRIORITIES[task.priority] || PRIORITIES.medium
+      const color = PROJECTS[task.project] || '#94a3b8'
+      const overdue = !task.completed && task.due < TODAY
+      const chip = 'inline-flex items-center gap-1 rounded-lg bg-slate-100 px-2 py-1 text-[11px] font-semibold text-slate-600 dark:bg-slate-700/60 dark:text-slate-300'
+      return `
+        <li class="task-card flex items-start gap-3 rounded-2xl border border-slate-200 bg-white p-4 dark:border-slate-700/80 dark:bg-slate-800" data-id="${task.id}">
+          <button type="button" data-act="toggle" aria-pressed="${task.completed}" aria-label="${task.completed ? 'Mark incomplete' : 'Mark complete'}: ${escapeHtml(task.title)}"
+            class="mt-0.5 grid h-5 w-5 shrink-0 place-items-center rounded-full border-2 ${task.completed ? 'border-emerald-500 bg-emerald-500 text-white' : 'border-slate-300 text-transparent dark:border-slate-600'}">
+            ${icon('check', 12)}
+          </button>
+
+          <button type="button" data-act="open" class="min-w-0 flex-1 text-left">
+            <span class="block text-sm font-semibold leading-snug ${task.completed ? 'line-through opacity-60' : ''} text-slate-900 dark:text-white">${escapeHtml(task.title)}</span>
+            <span class="mt-2 flex flex-wrap items-center gap-1.5">
+              <span class="${chip}"><span class="h-1.5 w-1.5 rounded-full" style="background:${color}"></span>${task.project}</span>
+              ${task.time ? `<span class="${chip}">${icon('timer', 11)} ${task.time}</span>` : ''}
+              ${task.due !== TODAY ? `<span class="${chip}">${prettyDate(task.due)}</span>` : ''}
+              <span class="${chip}"><span class="h-1.5 w-1.5 rounded-full" style="background:${PRIORITY_DOTS[task.priority] || '#94a3b8'}"></span>${priority.label}</span>
+              ${overdue ? `<span class="inline-flex items-center gap-1 rounded-lg bg-rose-50 px-2 py-1 text-[11px] font-bold text-rose-600 dark:bg-rose-500/15 dark:text-rose-400">Overdue</span>` : ''}
+              ${task.subtasks.length ? `<span class="${chip}">${task.subtasks.filter((s) => s.done).length}/${task.subtasks.length} steps</span>` : ''}
+            </span>
+          </button>
+
+          <button type="button" data-act="delete" class="grid h-8 w-8 shrink-0 place-items-center rounded-lg text-slate-400 transition hover:bg-rose-50 hover:text-rose-500 dark:hover:bg-rose-500/10" aria-label="Delete task" title="Delete">${icon('trash', 14)}</button>
+        </li>`
+    }
+
+    function renderNav() {
+      const counts = {
+        tasks: tasks.filter((t) => !t.completed).length,
+        completed: tasks.filter((t) => t.completed).length,
+      }
+      $$('[data-count]').forEach((el) => {
+        el.textContent = String(counts[el.dataset.count] ?? 0)
+      })
+      $$('.dash-nav-btn').forEach((btn) => {
+        btn.dataset.active = String(btn.dataset.view === state.view)
+      })
+    }
+
+    function renderProfile() {
+      const name = displayName()
+      els.userName.textContent = name
+      els.avatar.textContent = name.slice(0, 1).toUpperCase() || 'S'
+      if (document.activeElement !== els.profileName) els.profileName.value = storedName()
+    }
+
+    function renderSummary() {
+      const total = tasks.length
+      const done = tasks.filter((t) => t.completed).length
+      const pending = total - done
+      const urgent = tasks.filter((t) => !t.completed && t.priority === 'high').length
+      const percent = total ? Math.round((done / total) * 100) : 0
+
+      els.statTotal.textContent = String(total)
+      els.statPending.textContent = String(pending)
+      els.statCompleted.textContent = String(done)
+      els.statUrgent.textContent = String(urgent)
+      els.progressPercent.textContent = `${percent}%`
+      els.completedStat.textContent = String(done)
+      els.totalStat.textContent = String(total)
+      els.completionRing.style.strokeDasharray = `${percent} 100`
+
+      const name = greetingName()
+      els.welcomeTitle.textContent = name ? `Ready to study, ${name}? Let's go! 🎯` : "Ready to study? Let's go! 🎯"
+      els.welcomeDate.textContent = new Date().toLocaleDateString(undefined, {
+        weekday: 'long',
+        month: 'long',
+        day: 'numeric',
+      })
+      els.pendingCount.textContent = String(todayPending().length)
+    }
+
+    function renderCategories() {
+      const groups = Object.keys(PROJECTS)
+        .map((name) => {
+          const list = tasks.filter((t) => t.project === name)
+          const done = list.filter((t) => t.completed).length
+          return { name, total: list.length, done, color: PROJECTS[name] }
+        })
+        .filter((group) => group.total > 0)
+
+      if (!groups.length) {
+        els.categories.innerHTML = `<p class="py-6 text-center text-xs font-semibold text-slate-400 dark:text-slate-500 sm:col-span-3">Add study tasks to see subject progress here.</p>`
+        return
+      }
+
+      els.categories.innerHTML = groups
+        .map((group) => {
+          const pct = Math.round((group.done / group.total) * 100)
+          return `
+            <div class="rounded-2xl border border-slate-200 bg-white p-4 dark:border-slate-700/80 dark:bg-slate-800">
+              <div class="flex items-center justify-between gap-2">
+                <p class="flex items-center gap-2 text-sm font-bold text-slate-900 dark:text-white">
+                  <span class="h-2 w-2 rounded-full" style="background:${group.color}"></span>${group.name}
+                </p>
+                <span class="text-[11px] font-bold text-slate-400 dark:text-slate-500">${group.done}/${group.total}</span>
+              </div>
+              <div class="mt-3 h-1.5 w-full overflow-hidden rounded-full bg-slate-100 dark:bg-slate-700/70">
+                <div class="h-full rounded-full" style="width:${pct}%; background:${group.color}"></div>
+              </div>
+              <p class="mt-2 text-[11px] font-semibold text-slate-500 dark:text-slate-400">${pct}% complete</p>
+            </div>`
+        })
+        .join('')
+    }
+
+    function renderStreak() {
+      const days = new Set(
+        tasks.filter((t) => t.completed && t.completedAt).map((t) => isoLocal(new Date(t.completedAt))),
+      )
+
+      let cursor = TODAY
+      if (!days.has(cursor)) {
+        cursor = shiftDay(TODAY, -1)
+        if (!days.has(cursor)) {
+          els.streakText.textContent = 'Complete a task today to keep your streak!'
+          renderStreakDots(days, 0)
+          return
+        }
+      }
+      let streak = 0
+      while (days.has(cursor)) {
+        streak += 1
+        cursor = shiftDay(cursor, -1)
+      }
+      els.streakText.textContent = `${streak} day streak — keep it going!`
+      renderStreakDots(days, streak)
+    }
+
+    function renderStreakDots(days, streak) {
+      const letters = ['S', 'M', 'T', 'W', 'T', 'F', 'S']
+      els.streakDots.innerHTML = Array.from({ length: 7 }, (_, index) => {
+        const iso = shiftDay(TODAY, index - 6)
+        const date = new Date(`${iso}T00:00:00`)
+        const active = days.has(iso)
+        return `<span class="grid h-6 w-6 place-items-center rounded-full text-[10px] font-bold ${active ? 'bg-indigo-500 text-white' : 'bg-slate-100 text-slate-400 dark:bg-slate-700/70 dark:text-slate-500'}">${letters[date.getDay()]}</span>`
+      }).join('')
+    }
+
+    function renderNotifications() {
+      const pending = todayPending()
+      els.bellDot.classList.toggle('hidden', pending.length === 0)
+      els.notifList.innerHTML = pending.length
+        ? pending
+            .slice(0, 5)
+            .map(
+              (task) =>
+                `<li class="flex items-center gap-2 rounded-lg bg-slate-50 px-2 py-1.5 dark:bg-slate-700/40"><span class="h-1.5 w-1.5 shrink-0 rounded-full" style="background:${PROJECTS[task.project] || '#94a3b8'}"></span><span class="truncate">${escapeHtml(task.title)}</span></li>`,
+            )
+            .join('')
+        : '<li class="text-slate-400 dark:text-slate-500">Nothing due today.</li>'
+    }
+
+    function renderLists() {
+      const searching = Boolean(state.search.trim())
+      const dashAll = tasks.filter((t) => t.due <= TODAY)
+      const dashList = visibleTasks(
+        dashAll.filter((t) =>
+          state.dashFilter === 'done' ? t.completed : state.dashFilter === 'pending' ? !t.completed : true,
+        ),
+      ).sort((a, b) => Number(a.completed) - Number(b.completed))
+
+      els.dashList.innerHTML = dashList.map(taskCard).join('')
+      els.dashEmpty.classList.toggle('hidden', dashList.length > 0)
+      if (!dashList.length) {
+        els.dashEmpty.querySelector('p').textContent = searching
+          ? 'No matching tasks today'
+          : state.dashFilter === 'done'
+            ? 'Nothing completed today yet'
+            : 'Nothing scheduled for today'
+      }
+      $$('[data-dash-filter]', els.dashFilters).forEach((btn) => {
+        const active = btn.dataset.dashFilter === state.dashFilter
+        btn.dataset.active = String(active)
+        btn.className = `rounded-lg px-3 py-1.5 text-xs font-bold transition ${
+          active
+            ? 'bg-white text-indigo-600 shadow-sm dark:bg-slate-800 dark:text-indigo-300'
+            : 'text-slate-500 dark:text-slate-400'
+        }`
+      })
+
+      const open = visibleTasks(tasks.filter((t) => !t.completed))
+      els.allList.innerHTML = open.map(taskCard).join('')
+      els.allEmpty.classList.toggle('hidden', open.length > 0)
+
+      const doneList = visibleTasks(tasks.filter((t) => t.completed))
+      els.completedList.innerHTML = doneList.map(taskCard).join('')
+      els.completedEmpty.classList.toggle('hidden', doneList.length > 0)
+
+      const grouped = new Map()
+      visibleTasks(tasks)
+        .slice()
+        .sort((a, b) => (a.due === b.due ? (a.time || '').localeCompare(b.time || '') : a.due.localeCompare(b.due)))
+        .forEach((task) => {
+          if (!grouped.has(task.due)) grouped.set(task.due, [])
+          grouped.get(task.due).push(task)
+        })
+
+      els.scheduleList.innerHTML = [...grouped.entries()]
+        .map(
+          ([due, list]) => `
+          <div>
+            <h4 class="mb-2 flex items-center gap-2 text-[11px] font-bold uppercase tracking-wider text-slate-400 dark:text-slate-500">
+              ${prettyDate(due)}
+              <span class="h-px flex-1 bg-slate-200 dark:bg-slate-700"></span>
+            </h4>
+            <ul class="space-y-3">${list.map(taskCard).join('')}</ul>
+          </div>`,
+        )
+        .join('')
+      els.scheduleEmpty.classList.toggle('hidden', grouped.size > 0)
+    }
+
+    function renderAll() {
+      $$('#view-dashboard, #view-tasks, #view-completed, #view-schedule, #view-settings').forEach((section) => {
+        section.classList.toggle('hidden', section.id !== `view-${state.view}`)
+      })
+      document.title = VIEW_TITLES[state.view] || VIEW_TITLES.dashboard
+      renderNav()
+      renderProfile()
+      renderSummary()
+      renderCategories()
+      renderStreak()
+      renderNotifications()
+      renderLists()
+      syncReminderUI()
+    }
+
+    /* =====================================================================
+       7 · task actions
+       ===================================================================== */
+    function toggleTask(id) {
+      const task = taskById(id)
+      if (!task) return
+      task.completed = !task.completed
+      task.completedAt = task.completed ? new Date().toISOString() : null
+      if (task.completed) {
+        task.pinned = false
+        toast(task.title.length > 42 ? 'Task completed' : `“${task.title}” completed`)
+      }
+      saveTasks()
+      renderAll()
+      if (state.selectedId === id) renderDrawer()
+    }
+
+    function deleteTask(id) {
+      tasks = tasks.filter((t) => t.id !== id)
+      if (state.selectedId === id) closeDrawer()
+      saveTasks()
+      renderAll()
+      toast('Task deleted')
+    }
+
+    function createTask(data) {
+      const task = makeTask({
+        title: data.title.trim(),
+        priority: data.priority,
+        project: data.project,
+        time: data.time,
+        due: data.date || TODAY,
+        notes: data.notes,
+      })
+      tasks.unshift(task)
+      saveTasks()
+      renderAll()
+      toast('Task added')
+      return task
+    }
+
+    function addTaskFromForm() {
+      const title = els.qaInput.value.trim()
+      if (!title) {
+        els.qaInput.focus()
+        return
+      }
+      createTask({
+        title,
+        priority: els.qaPriority.value,
+        project: els.qaProject.value,
+        time: els.qaTime.value,
+        date: els.qaDate.value || TODAY,
+      })
+      els.qaInput.value = ''
+      els.qaTime.value = ''
+      els.qaInput.focus()
+    }
+
+    /* =====================================================================
+       8 · task list events
+       ===================================================================== */
+    els.appScroll.addEventListener('click', (event) => {
+      const btn = event.target.closest('[data-act]')
+      if (!btn) return
+      const li = btn.closest('[data-id]')
+      const id = li ? li.dataset.id : null
+      if (!id) return
+      if (btn.dataset.act === 'toggle') toggleTask(id)
+      else if (btn.dataset.act === 'open') openDrawer(id)
+      else if (btn.dataset.act === 'delete') deleteTask(id)
+    })
+
+    /* =====================================================================
+       9 · drawer
+       ===================================================================== */
+    function openDrawer(id) {
+      const task = taskById(id)
+      if (!task) return
+      state.selectedId = id
+      renderDrawer()
+      els.drawer.classList.add('open')
+      els.drawer.setAttribute('aria-hidden', 'false')
+      els.drawerBackdrop.classList.remove('hidden')
+      window.setTimeout(() => $('#drawer-close').focus(), 120)
+    }
+
+    function closeDrawer() {
+      state.selectedId = null
+      if (els.drawer.contains(document.activeElement)) document.activeElement.blur()
+      els.drawer.classList.remove('open')
+      els.drawer.setAttribute('aria-hidden', 'true')
+      els.drawerBackdrop.classList.add('hidden')
+    }
+
+    const selectClass =
+      'mt-1 w-full rounded-xl border border-slate-200 bg-slate-50 px-2.5 py-2 text-xs font-semibold text-slate-700 outline-none dark:border-slate-700 dark:bg-slate-900/60 dark:text-slate-200'
+
+    function renderDrawer() {
+      const task = state.selectedId ? taskById(state.selectedId) : null
+      if (!task) {
+        els.drawerContent.innerHTML = ''
+        return
+      }
+
+      els.drawerContent.innerHTML = `
+        <label class="block text-[10px] font-bold uppercase tracking-widest text-slate-400 dark:text-slate-500" for="drawer-title-input">Title</label>
+        <input id="drawer-title-input" value="${escapeHtml(task.title)}" class="mt-1 w-full rounded-xl border border-slate-200 bg-slate-50 px-3 py-2 text-sm font-bold text-slate-900 outline-none focus:border-indigo-400 dark:border-slate-700 dark:bg-slate-900/60 dark:text-white" />
+
+        <div class="mt-3 grid grid-cols-2 gap-2">
+          <div>
+            <label class="block text-[10px] font-bold uppercase tracking-widest text-slate-400 dark:text-slate-500" for="drawer-project">Subject</label>
+            <select id="drawer-project" class="${selectClass}">
+              ${Object.keys(PROJECTS).map((name) => `<option value="${name}" ${name === task.project ? 'selected' : ''}>${name}</option>`).join('')}
+            </select>
+          </div>
+          <div>
+            <label class="block text-[10px] font-bold uppercase tracking-widest text-slate-400 dark:text-slate-500" for="drawer-priority">Priority</label>
+            <select id="drawer-priority" class="${selectClass}">
+              ${Object.entries(PRIORITIES).map(([key, value]) => `<option value="${key}" ${key === task.priority ? 'selected' : ''}>${value.label}</option>`).join('')}
+            </select>
+          </div>
+        </div>
+
+        <div class="mt-3 grid grid-cols-2 gap-2">
+          <div>
+            <label class="block text-[10px] font-bold uppercase tracking-widest text-slate-400 dark:text-slate-500" for="drawer-date">Date</label>
+            <input id="drawer-date" type="date" value="${task.due}" class="${selectClass}" />
+          </div>
+          <div>
+            <label class="block text-[10px] font-bold uppercase tracking-widest text-slate-400 dark:text-slate-500" for="drawer-time">Time</label>
+            <input id="drawer-time" type="time" value="${task.time}" class="${selectClass}" />
+          </div>
+        </div>
+
+        <div class="mt-4 rounded-2xl border border-slate-200 p-3 dark:border-slate-700">
+          <div class="flex items-center justify-between">
+            <p class="text-[10px] font-bold uppercase tracking-widest text-slate-400 dark:text-slate-500">Subtasks</p>
+            <p class="text-[10px] font-bold text-slate-400 dark:text-slate-500">${task.subtasks.filter((s) => s.done).length}/${task.subtasks.length}</p>
+          </div>
+          <ul class="mt-2 space-y-1.5" id="subtask-list">
+            ${
+              task.subtasks.length
+                ? task.subtasks
+                    .map(
+                      (sub) => `
+                <li class="flex items-center gap-2">
+                  <button type="button" data-sub="${sub.id}" class="grid h-5 w-5 shrink-0 place-items-center rounded-md border ${sub.done ? 'border-emerald-500 bg-emerald-500 text-white' : 'border-slate-300 text-transparent dark:border-slate-600'}" aria-pressed="${sub.done}" aria-label="${sub.done ? 'Uncheck' : 'Check'} ${escapeHtml(sub.text)}">${icon('check', 12)}</button>
+                  <span class="flex-1 text-xs ${sub.done ? 'line-through opacity-60' : ''} text-slate-700 dark:text-slate-200">${escapeHtml(sub.text)}</span>
+                  <button type="button" data-sub-del="${sub.id}" class="grid h-6 w-6 place-items-center rounded-md text-slate-400 hover:text-rose-500" aria-label="Delete subtask ${escapeHtml(sub.text)}">${icon('trash', 12)}</button>
+                </li>`,
+                    )
+                    .join('')
+                : '<li class="text-[11px] text-slate-400 dark:text-slate-500">No subtasks yet.</li>'
+            }
+          </ul>
+          <form id="subtask-form" class="mt-2 flex items-center gap-1.5">
+            <input id="subtask-input" type="text" placeholder="Add a step…" class="min-w-0 flex-1 rounded-lg border border-slate-200 bg-slate-50 px-2 py-1.5 text-xs outline-none dark:border-slate-700 dark:bg-slate-900/60 dark:text-slate-200" aria-label="New subtask" />
+            <button type="submit" class="grid h-7 w-7 place-items-center rounded-lg bg-indigo-50 text-indigo-600 dark:bg-indigo-500/15 dark:text-indigo-300" aria-label="Add subtask">${icon('plus', 14)}</button>
+          </form>
+        </div>
+
+        <div class="mt-4">
+          <label class="block text-[10px] font-bold uppercase tracking-widest text-slate-400 dark:text-slate-500" for="drawer-notes">Notes</label>
+          <textarea id="drawer-notes" rows="4" placeholder="Context, links, the first step…" class="mt-1 w-full resize-y rounded-xl border border-slate-200 bg-slate-50 px-3 py-2 text-xs leading-relaxed text-slate-700 outline-none dark:border-slate-700 dark:bg-slate-900/60 dark:text-slate-200">${escapeHtml(task.notes)}</textarea>
+        </div>
+
+        <div class="mt-4 flex flex-wrap gap-2">
+          <button type="button" id="drawer-toggle-complete" class="flex-1 rounded-xl px-3 py-2.5 text-sm font-bold text-white" style="background:${task.completed ? '#64748b' : '#10b981'}">
+            ${task.completed ? 'Mark incomplete' : 'Mark complete'}
+          </button>
+          <button type="button" id="drawer-delete" class="rounded-xl border border-slate-200 px-3 py-2.5 text-sm font-semibold text-slate-600 dark:border-slate-700 dark:text-slate-300">Delete</button>
+        </div>
+      `
+    }
+
+    els.drawer.addEventListener('input', (event) => {
+      const task = state.selectedId ? taskById(state.selectedId) : null
+      if (!task) return
+      const id = event.target.id
+      if (id === 'drawer-title-input') task.title = event.target.value
+      else if (id === 'drawer-notes') task.notes = event.target.value
+      else return
+      saveTasks()
+      renderNav()
+      renderLists()
+    })
+
+    els.drawer.addEventListener('change', (event) => {
+      const task = state.selectedId ? taskById(state.selectedId) : null
+      if (!task) return
+      const id = event.target.id
+      if (id === 'drawer-project') task.project = event.target.value
+      else if (id === 'drawer-priority') task.priority = event.target.value
+      else if (id === 'drawer-date') task.due = event.target.value || TODAY
+      else if (id === 'drawer-time') task.time = event.target.value
+      else return
+      saveTasks()
+      renderAll()
+    })
+
+    els.drawer.addEventListener('click', (event) => {
+      const task = state.selectedId ? taskById(state.selectedId) : null
+      if (!task) return
+
+      const sub = event.target.closest('[data-sub]')
+      if (sub) {
+        const item = task.subtasks.find((s) => s.id === sub.dataset.sub)
+        if (item) {
+          item.done = !item.done
+          saveTasks()
+          renderDrawer()
+          renderLists()
+        }
+        return
+      }
+      const subDel = event.target.closest('[data-sub-del]')
+      if (subDel) {
+        task.subtasks = task.subtasks.filter((s) => s.id !== subDel.dataset.subDel)
+        saveTasks()
+        renderDrawer()
+        renderLists()
+        return
+      }
+      if (event.target.closest('#drawer-toggle-complete')) {
+        toggleTask(task.id)
+        renderDrawer()
+      }
+      if (event.target.closest('#drawer-delete')) deleteTask(task.id)
+      if (event.target.closest('#drawer-close')) closeDrawer()
+    })
+
+    els.drawer.addEventListener('submit', (event) => {
+      if (event.target.id !== 'subtask-form') return
+      event.preventDefault()
+      const task = state.selectedId ? taskById(state.selectedId) : null
+      const input = $('#subtask-input')
+      if (!task || !input) return
+      const text = input.value.trim()
+      if (!text) return
+      task.subtasks.push({ id: uid(), text, done: false })
+      saveTasks()
+      renderDrawer()
+      renderLists()
+      const again = $('#subtask-input')
+      if (again) again.focus()
+    })
+
+    els.drawerBackdrop.addEventListener('click', closeDrawer)
+
+    /* =====================================================================
+       10 · new task modal
+       ===================================================================== */
+    function openTaskModal() {
+      els.modal.style.display = 'flex'
+      els.tmTitle.value = ''
+      els.tmDate.value = TODAY
+      els.tmDate.min = TODAY
+      els.tmTime.value = ''
+      els.tmNotes.value = ''
+      els.tmPriority.value = 'medium'
+      els.tmProject.value = Object.keys(PROJECTS)[0]
+      window.setTimeout(() => els.tmTitle.focus(), 40)
+    }
+
+    function closeTaskModal() {
+      els.modal.style.display = 'none'
+    }
+
+    els.modalForm.addEventListener('submit', (event) => {
+      event.preventDefault()
+      const title = els.tmTitle.value.trim()
+      if (!title) {
+        els.tmTitle.focus()
+        return
+      }
+      createTask({
+        title,
+        project: els.tmProject.value,
+        priority: els.tmPriority.value,
+        date: els.tmDate.value || TODAY,
+        time: els.tmTime.value,
+        notes: els.tmNotes.value,
+      })
+      closeTaskModal()
+    })
+
+    $$('#task-modal-close, #task-modal-cancel').forEach((btn) => btn.addEventListener('click', closeTaskModal))
+    els.modal.addEventListener('click', (event) => {
+      if (event.target === els.modal) closeTaskModal()
+    })
+
+    $$('#add-task-btn, #new-task-hero, #empty-add').forEach((btn) => btn.addEventListener('click', openTaskModal))
+
+    /* =====================================================================
+       11 · navigation, search, header
+       ===================================================================== */
+    function setView(view) {
+      state.view = view
+      state.sidebarOpen = false
+      els.sidebar.classList.remove('open')
+      els.sidebarOverlay.classList.add('hidden')
+      els.sidebarToggle.setAttribute('aria-expanded', 'false')
+      renderAll()
+      els.appScroll.scrollTop = 0
+    }
+
+    $$('.dash-nav-btn').forEach((btn) =>
+      btn.addEventListener('click', () => setView(btn.dataset.view)),
+    )
+
+    els.profileBtn.addEventListener('click', () => setView('settings'))
+
+    els.dashFilters.addEventListener('click', (event) => {
+      const btn = event.target.closest('[data-dash-filter]')
+      if (!btn) return
+      state.dashFilter = btn.dataset.dashFilter
+      renderLists()
+    })
+
+    els.search.addEventListener('input', () => {
+      state.search = els.search.value
+      renderLists()
+    })
+
+    els.qaProject.innerHTML = Object.keys(PROJECTS)
+      .map((name) => `<option value="${name}">${name}</option>`)
+      .join('')
+    els.tmProject.innerHTML = Object.keys(PROJECTS)
+      .map((name) => `<option value="${name}">${name}</option>`)
+      .join('')
+    els.qaDate.value = TODAY
+    els.qaDate.min = TODAY
+    els.qaForm.addEventListener('submit', (event) => {
+      event.preventDefault()
+      addTaskFromForm()
+    })
+
+    els.profileName.addEventListener('input', () => {
+      saveName(els.profileName.value.trim())
+      renderProfile()
+      renderSummary()
+    })
+
+    $('#theme-light').addEventListener('click', () => {
+      if (isDark) toggleTheme()
+    })
+    $('#theme-dark').addEventListener('click', () => {
+      if (!isDark) toggleTheme()
+    })
+
+    $('#reminder-enable').addEventListener('click', enableReminders)
+    $('#reminder-dismiss').addEventListener('click', () => {
+      reminders.prompted = true
+      saveReminders()
+      syncReminderUI()
+      toast('You can turn reminders on later in Settings')
+    })
+    $('#reminder-toggle').addEventListener('click', () => {
+      if (reminders.enabled && Notification.permission === 'granted') disableReminders()
+      else enableReminders()
+    })
+    $('#reminder-test').addEventListener('click', sendTestReminder)
+    syncReminderUI()
+    window.setInterval(checkDueReminders, 15000)
+    window.setTimeout(checkDueReminders, 2000)
+
+    $('#reset-data').addEventListener('click', () => {
+      tasks = []
+      saveTasks()
+      renderAll()
+      toast('All tasks deleted')
+    })
+
+    els.share.addEventListener('click', async () => {
+      const url = window.location.origin + window.location.pathname + '#app'
+      try {
+        await navigator.clipboard.writeText(url)
+        toast('Link copied')
+      } catch {
+        toast(url)
+      }
+    })
+
+    els.bell.addEventListener('click', () => {
+      const open = els.notifPanel.classList.toggle('hidden')
+      els.bell.setAttribute('aria-expanded', String(!open))
+    })
+
+    document.addEventListener('click', (event) => {
+      if (els.notifPanel.classList.contains('hidden')) return
+      if (event.target.closest('#notif-panel, #bell-btn')) return
+      els.notifPanel.classList.add('hidden')
+      els.bell.setAttribute('aria-expanded', 'false')
+    })
+
+    function toggleSidebar(force) {
+      const open = typeof force === 'boolean' ? force : !state.sidebarOpen
+      state.sidebarOpen = open
+      els.sidebar.classList.toggle('open', open)
+      els.sidebarOverlay.classList.toggle('hidden', !open)
+      els.sidebarToggle.setAttribute('aria-expanded', String(open))
+    }
+
+    els.sidebarToggle.addEventListener('click', () => toggleSidebar())
+    els.sidebarClose.addEventListener('click', () => toggleSidebar(false))
+    els.sidebarOverlay.addEventListener('click', () => toggleSidebar(false))
+
+    /* =====================================================================
+       12 · keyboard
+       ===================================================================== */
+    document.addEventListener('keydown', (event) => {
+      const inApp = !appView.hidden
+      const typing = /^(INPUT|TEXTAREA|SELECT)$/.test(document.activeElement.tagName)
+      const modalOpen = els.modal.style.display === 'flex'
+
+      if ((event.metaKey || event.ctrlKey) && event.key.toLowerCase() === 'k') {
+        event.preventDefault()
+        if (!inApp) showView('app')
+        window.setTimeout(openTaskModal, 30)
+        return
+      }
+      if (event.key === 'Escape') {
+        if (modalOpen) closeTaskModal()
+        else if (els.drawer.classList.contains('open')) closeDrawer()
+        else if (state.sidebarOpen) toggleSidebar(false)
+        else if (!els.notifPanel.classList.contains('hidden')) {
+          els.notifPanel.classList.add('hidden')
+          els.bell.setAttribute('aria-expanded', 'false')
+        }
+        return
+      }
+      if (inApp && event.key === '/' && !typing && !modalOpen) {
+        event.preventDefault()
+        els.search.focus()
+      }
+    })
+
+    /* =====================================================================
+       13 · smooth scrolling
+       Chrome drops native smooth scrolling when the system asks for reduced
+       motion, so wheel steps and in-page anchors are eased here instead.
+       ===================================================================== */
+    const scrollRoot = document.scrollingElement || document.documentElement
+
+    function maxScrollFor(el) {
+      return Math.max(0, el.scrollHeight - el.clientHeight)
+    }
+
+    function readScrollTop(el) {
+      return el === scrollRoot ? window.scrollY : el.scrollTop
+    }
+
+    function writeScrollTop(el, y) {
+      if (el === scrollRoot) window.scrollTo({ top: y, left: window.scrollX, behavior: 'instant' })
+      else el.scrollTop = y
+    }
+
+    function scrollerUnder(node) {
+      let el = node instanceof Element ? node : null
+      while (el && el !== document.body && el !== document.documentElement) {
+        const overflow = getComputedStyle(el).overflowY
+        if (/(auto|scroll|overlay)/.test(overflow) && el.scrollHeight - el.clientHeight > 1) return el
+        el = el.parentElement
+      }
+      return scrollRoot
+    }
+
+    const scrollStates = new Map()
+    let scrollFrame = 0
+    let scrollClock = 0
+
+    function scrollStep(now) {
+      const dt = Math.min(48, now - (scrollClock || now))
+      scrollClock = now
+      const ease = 1 - Math.pow(0.82, dt / 16.7)
+
+      scrollStates.forEach((state, el) => {
+        const gap = state.target - state.current
+        if (Math.abs(gap) < 0.5) {
+          writeScrollTop(el, state.target)
+          scrollStates.delete(el)
+          return
+        }
+        const next = Math.min(maxScrollFor(el), Math.max(0, state.current + gap * ease))
+        writeScrollTop(el, next)
+        // scrollbar, keyboard or a native gesture took over mid glide
+        if (Math.abs(readScrollTop(el) - next) > 2) {
+          scrollStates.delete(el)
+          return
+        }
+        state.current = next
+      })
+
+      scrollFrame = scrollStates.size ? requestAnimationFrame(scrollStep) : 0
+    }
+
+    function animateScroll(el, top) {
+      const limit = maxScrollFor(el)
+      if (!limit) return
+      let state = scrollStates.get(el)
+      if (!state) {
+        state = { current: readScrollTop(el), target: readScrollTop(el) }
+        scrollStates.set(el, state)
+      }
+      state.target = Math.min(limit, Math.max(0, top))
+      if (!scrollFrame) {
+        scrollClock = 0
+        scrollFrame = requestAnimationFrame(scrollStep)
+      }
+    }
+
+    function nudgeScroll(el, delta) {
+      const state = scrollStates.get(el)
+      const from = readScrollTop(el)
+      const base = state ? state.target : from
+      const limit = el.clientHeight * 0.9
+      // keep rapid wheel notches from stacking into a long glide
+      animateScroll(el, Math.min(from + limit, Math.max(from - limit, base + delta)))
+    }
+
+    function wheelScroller(node) {
+      const el = scrollerUnder(node)
+      if (maxScrollFor(el) > 0) return el
+      const appScroll = $('#app-scroll')
+      return appScroll && maxScrollFor(appScroll) > 0 ? appScroll : el
+    }
+
+    window.addEventListener('wheel', (event) => {
+      if (event.ctrlKey || event.metaKey || event.defaultPrevented) return
+      // trackpads already scroll smoothly, and their deltas arrive tiny and often
+      if (event.deltaMode === 0 && Math.abs(event.deltaY) < 24) return
+      const el = wheelScroller(event.target)
+      const delta = event.deltaMode === 1 ? event.deltaY * 16
+        : event.deltaMode === 2 ? event.deltaY * el.clientHeight
+        : event.deltaY
+      if (!delta || !maxScrollFor(el)) return
+      const top = readScrollTop(el)
+      if ((top <= 0 && delta < 0) || (top >= maxScrollFor(el) - 0.5 && delta > 0)) return
+      event.preventDefault()
+      nudgeScroll(el, delta)
+    }, { passive: false })
+
+    document.addEventListener('click', (event) => {
+      const link = event.target.closest('a[href^="#"]')
+      if (!link) return
+      const hash = link.getAttribute('href')
+      if (!hash || hash === '#' || hash === '#app' || hash === '#landing') return
+      const target = document.querySelector(hash)
+      if (!target) return
+      event.preventDefault()
+      animateScroll(scrollRoot, target.getBoundingClientRect().top + readScrollTop(scrollRoot) - 96)
+      history.replaceState(null, '', hash)
+    })
+
+    /* =====================================================================
+       14 · boot
+       ===================================================================== */
+    $$('[data-icon]').forEach((el) => {
+      el.innerHTML = icon(el.dataset.icon, 16)
+      el.classList.add('inline-flex', 'shrink-0')
+    })
+
+    $$('[data-theme-toggle]').forEach((btn) => btn.addEventListener('click', toggleTheme))
+
+    const initialTheme = storedTheme()
+    applyTheme(initialTheme ? initialTheme === 'dark' : window.matchMedia('(prefers-color-scheme: dark)').matches, {
+      persist: false,
+    })
+
+    window.matchMedia('(prefers-color-scheme: dark)').addEventListener('change', (event) => {
+      if (!storedTheme()) applyTheme(event.matches, { persist: false })
+    })
+
+    if (initScene()) {
+      syncDemoHud()
+      sceneStart()
+    } else {
+      syncDemoHud()
+    }
+
+    syncDemoHud()
+    const installedLaunch = window.StudyFlowInstall && window.StudyFlowInstall.isInstalled()
+    showView(window.location.hash === '#app' || installedLaunch ? 'app' : 'landing', { updateHash: false })
+    renderAll()
+  </script>
+
+  <style>
+    /* icon swap for the theme buttons */
+    html:not(.dark) .theme-icon-moon { display: none; }
+    html.dark .theme-icon-sun { display: none; }
+
+    /* shared sidebar nav buttons */
+    .nav-btn {
+      display: flex; align-items: center; gap: 0.6rem;
+      border-radius: 0.75rem; padding: 0.5rem 0.6rem;
+      font-size: 0.8125rem; font-weight: 600; color: var(--muted);
+      transition: background 0.18s ease, color 0.18s ease;
+      text-align: left;
+    }
+    .nav-btn:hover { background: rgba(100, 116, 139, 0.10); color: var(--ink); }
+    .nav-btn[data-active="true"] { background: var(--brand-soft); color: var(--brand); }
+
+    .bottom-btn {
+      flex: 1 1 0%;
+      display: flex; flex-direction: column; align-items: center; gap: 2px;
+      padding: 0.35rem 0.25rem;
+      border-radius: 0.75rem;
+      font-size: 10px; font-weight: 700; color: var(--muted);
+    }
+    .bottom-btn[data-active="true"] { color: var(--brand); background: var(--brand-soft); }
+
+    .task { transition: border-color 0.18s ease, transform 0.18s ease, background 0.18s ease; }
+    .task:hover { border-color: rgba(79, 70, 229, 0.35); }
+
+    /* reminders toggle */
+    .reminder-switch {
+      position: relative;
+      width: 2.75rem;
+      height: 1.5rem;
+      flex-shrink: 0;
+      border-radius: 999px;
+      background: #cbd5e1;
+      transition: background 0.18s ease;
+    }
+    .reminder-switch > span {
+      position: absolute;
+      top: 2px;
+      left: 2px;
+      width: 1.25rem;
+      height: 1.25rem;
+      border-radius: 999px;
+      background: #ffffff;
+      box-shadow: 0 1px 3px rgba(15, 23, 42, 0.25);
+      transition: transform 0.18s ease;
+    }
+    .reminder-switch[aria-checked="true"] { background: #4f46e5; }
+    .reminder-switch[aria-checked="true"] > span { transform: translateX(1.25rem); }
+    .dark .reminder-switch { background: #475569; }
+    .dark .reminder-switch[aria-checked="true"] { background: #6366f1; }
+    .reminder-switch:disabled { opacity: 0.5; cursor: not-allowed; }
+  </style>
+  <script>
+    if ('serviceWorker' in navigator) {
+      window.addEventListener('load', function () {
+        navigator.serviceWorker.register('/sw.js').catch(function () {});
+      });
+    }
+  </script>
+</body>
+</html>
